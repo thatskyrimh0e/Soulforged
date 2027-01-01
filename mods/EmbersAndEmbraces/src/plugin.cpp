@@ -13,6 +13,10 @@ namespace
 			Snuggle::Scene::LoadFiles();
 			Snuggle::Scene::Install();
 			break;
+		case SKSE::MessagingInterface::kPostLoadGame:
+		case SKSE::MessagingInterface::kNewGame:
+			Snuggle::Scene::GiveSpell();
+			break;
 		case SKSE::MessagingInterface::kPreLoadGame:
 			Snuggle::Scene::ResetAll(true);
 			break;

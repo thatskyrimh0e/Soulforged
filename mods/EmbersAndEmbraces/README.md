@@ -1,8 +1,8 @@
 # Embers & Embraces
 
-Clothed, wholesome cuddling for you and your follower (Kaidan is looked for first), with a live
+Clothed, wholesome cuddling for you and the partner you choose, with a live
 view in the menu that shows both bodies and lets you adjust them while the game runs.
-Skyrim SE and AE. No plugin slot, no Nemesis, FNIS or Pandora.
+Skyrim SE and AE. One light plugin (no load order slot), no Nemesis, FNIS or Pandora.
 
 > **Status:** builds and passes its offline tests, but has not been played yet. Keep a save from
 > before you install it.
@@ -22,7 +22,7 @@ Install the zip with MO2 or Vortex like any other mod.
 | --- | --- |
 | **At a bedroll** | Click it and choose *spoon*, as you already do. Your bedroll mod stays in charge; this mod's animation plays over it until you get up. |
 | **They are sitting** | Press **K** and pick *"Is there room for me?"* You settle into their lap and they keep their seat. |
-| **Anywhere else** | Press **K** to start with the follower you are looking at (or the nearest, Kaidan first), or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
+| **Anywhere else** | Press **K** to start with the partner you are looking at, or the nearest, or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
 
 In the SKSE Menu Framework menu, **Embers & Embraces > Snuggle** has the live view. Drag empty space to turn it, scroll
 to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring up its sliders.
@@ -36,8 +36,12 @@ message box; change the word in Settings if yours says something else. Either wa
 once both of you are lying down, and matches the side your follower is on. Press **K** in bed to go
 back to the other mod's animation, and again to return.
 
-Works with every follower: anyone travelling with you, anyone who can be recruited, and your spouse.
-Adjustments are kept separately for each of them. Other townspeople are never picked.
+## Choosing partners
+
+You start with a spell called **Snuggle Partner** (illusion, free, either hand). Cast it while looking at
+someone to make them your partner; cast it on them again to undo it. You can have several, and each save
+remembers its own. The **Partners** page does the same, and can also list names that are always partners or
+count every follower. Nobody else is ever picked. Adjustments are kept separately for each partner.
 
 Everyone involved has to be an adult, alive, out of combat and not hostile. Child races are refused.
 
@@ -52,6 +56,7 @@ joint, and small repeating movements such as breathing.
 - `src/Scene.*`: everything that touches the game; `src/Menu.cpp`: the menu
 - `tools/solve_poses.py`: works out the poses from contact, joint limits and body shape
   (`lap_sit` was finished by hand, and `fireside` is from an earlier run: solving them again changes them)
+- `tools/make_plugin.py`: writes the plugin with the partner spell
 - `tools/make_mannequins.py`: builds the figures; `tools/preview.cpp`: draws every pose
 
 GitHub Actions builds the DLL (see `.github/workflows/embers-and-embraces.yml`).

@@ -4,6 +4,7 @@
 #include <fstream>
 #include <mutex>
 #include <nlohmann/json.hpp>
+#include <sstream>
 #include <unordered_set>
 
 namespace Snuggle::Scene
@@ -82,6 +83,7 @@ namespace Snuggle::Scene
 		std::recursive_mutex           lock;
 		std::vector<Pose>              poses;
 		Settings                       settings;
+		std::vector<RE::FormID>        chosenPartners;  // by the spell or the menu; kept in the save
 		std::map<std::string, Placement> placements;
 		State                          st;
 		std::string                    status{ "Ready." };
@@ -196,14 +198,10 @@ namespace Snuggle::Scene
 			return false;
 		}
 
-		/// Anyone who follows the player, can be asked to, or is married to them. Followers from mods count as
-		/// soon as they travel with the player, even if they use none of the game's own follower factions.
+		/// Anyone who follows the player, can be asked to, or is married to them.
 		bool IsFollower(RE::Actor* a)
 		{
-			if (!a || a->IsPlayerRef()) {
-				return false;
-			}
-			if (a->IsPlayerTeammate() || Contains(a->GetDisplayFullName(), settings.partnerName)) {
+			if (a->IsPlayerTeammate()) {
 				return true;
 			}
 			for (const RE::FormID id : { 0x5C84Eu, 0x5C84Du, 0xC6472u }) {  // current follower, potential follower, player's spouse
@@ -213,9 +211,28 @@ namespace Snuggle::Scene
 			}
 			return false;
 		}
+		/// Named in the settings, so a partner in every save.
+		bool AlwaysPartner(RE::Actor* a)
+		{
+			std::stringstream names(settings.partners);
+			for (std::string n; std::getline(names, n, ',');) {
+				n.erase(0, n.find_first_not_of(' '));
+				n.erase(n.find_last_not_of(' ') + 1);
+				if (Contains(a->GetDisplayFullName(), n)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		bool IsPartner(RE::Actor* a)
+		{
+			return a && !a->IsPlayerRef() &&
+			       (AlwaysPartner(a) || std::ranges::contains(chosenPartners, a->GetFormID()) || (settings.anyFollower && IsFollower(a)));
+		}
 
-		/// Followers close by: the preferred one, then those travelling with the player, then the rest, nearest first.
-		std::vector<Candidate> FindNearby(bool furnitureIsFine = true)
+		/// Everyone close by who could take part and for whom `fits` holds: those travelling with the player first, then the nearest.
+		template <class F>
+		std::vector<Candidate> FindNearby(F fits)
 		{
 			std::vector<std::pair<float, Candidate>> found;
 			const auto player = RE::PlayerCharacter::GetSingleton();
@@ -223,12 +240,11 @@ namespace Snuggle::Scene
 			if (player && lists) {
 				for (const auto& h : lists->highActorHandles) {
 					const auto a = h.get();
-					if (!a || !IsFollower(a.get()) || player->GetDistance(a.get()) > kReach || !WhyNot(a.get(), furnitureIsFine).empty() || a->IsHostileToActor(player)) {
+					if (!a || a->IsPlayerRef() || player->GetDistance(a.get()) > kReach || !fits(a.get()) || !WhyNot(a.get(), true).empty() ||
+						a->IsHostileToActor(player)) {
 						continue;
 					}
-					float rank = player->GetDistance(a.get());
-					rank += Contains(a->GetDisplayFullName(), settings.partnerName) ? 0 : a->IsPlayerTeammate() ? kReach : 2 * kReach;
-					found.push_back({ rank, { h, a->GetDisplayFullName() } });
+					found.push_back({ player->GetDistance(a.get()) + (a->IsPlayerTeammate() ? 0 : kReach), { h, a->GetDisplayFullName() } });
 				}
 			}
 			std::ranges::sort(found, {}, [](const auto& p) { return p.first; });
@@ -518,7 +534,7 @@ namespace Snuggle::Scene
 			for (const auto& [k, v] : placements) {
 				spots[k] = { v.offset.x, v.offset.y, v.offset.z, v.turn };
 			}
-			const json j{ { "partnerName", settings.partnerName }, { "hotkey", settings.hotkey }, { "fadeSeconds", settings.fade },
+			const json j{ { "partners", settings.partners }, { "anyFollower", settings.anyFollower }, { "hotkey", settings.hotkey }, { "fadeSeconds", settings.fade },
 				{ "motion", settings.motion }, { "hideWeapons", settings.hideWeapons }, { "perPartner", settings.perPartner },
 				{ "takeOverSpoon", settings.takeOverSpoon }, { "spoonWord", settings.spoonWord }, { "spoonPose", settings.spoonPose }, { "takeOverSleep", settings.takeOverSleep }, { "spots", spots } };
 			std::filesystem::create_directories(kDir);
@@ -669,23 +685,23 @@ namespace Snuggle::Scene
 			if (chosen) {
 				return chosen->get();
 			}
-			if (auto a = LookedAt(); IsFollower(a.get())) {
+			if (auto a = LookedAt(); IsPartner(a.get())) {
 				return a;
 			}
-			const auto around = FindNearby();
+			const auto around = FindNearby(IsPartner);
 			return around.empty() ? RE::ActorPtr{} : around.front().handle.get();
 		}
 
-		/// Whoever is under the crosshair, otherwise the closest follower for whom `fits` holds.
+		/// Whoever is under the crosshair, otherwise the closest partner for whom `fits` holds.
 		template <class F>
 		RE::ActorPtr ClosestPartner(float reach, F fits)
 		{
-			if (auto a = LookedAt(); IsFollower(a.get()) && fits(a.get())) {
+			if (auto a = LookedAt(); IsPartner(a.get()) && fits(a.get())) {
 				return a;
 			}
 			const auto   player = RE::PlayerCharacter::GetSingleton();
 			RE::ActorPtr best;
-			for (const auto& c : FindNearby()) {
+			for (const auto& c : FindNearby(IsPartner)) {
 				if (auto a = c.handle.get(); a && fits(a.get()) && player->GetDistance(a.get()) < reach) {
 					reach = player->GetDistance(a.get());
 					best = std::move(a);
@@ -714,7 +730,7 @@ namespace Snuggle::Scene
 			}
 			return along;
 		}
-		/// The follower lying next to the player, who need not be the preferred one.
+		/// The partner lying next to the player.
 		RE::ActorPtr BedPartner()
 		{
 			return ClosestPartner(250, [](RE::Actor* a) { return Lying(a).has_value(); });
@@ -741,7 +757,7 @@ namespace Snuggle::Scene
 				return false;
 			}
 			if (!partner || partner.get() == player) {
-				Say("No follower nearby to snuggle with.");
+				Say("No snuggle partner nearby. Cast Snuggle Partner on someone to choose them.");
 				return false;
 			}
 			if (const auto why = WhyNot(partner.get(), mode != Mode::kOwn); !why.empty()) {
@@ -1018,6 +1034,76 @@ namespace Snuggle::Scene
 			}
 		};
 
+		// ---- the partner spell ----------------------------------------------------
+		RE::SpellItem* PartnerSpell()
+		{
+			return RE::TESDataHandler::GetSingleton()->LookupForm<RE::SpellItem>(0x801, "EmbersAndEmbraces.esp");
+		}
+
+		/// Under the crosshair, or else whoever is closest to where the player is facing.
+		RE::ActorPtr Aimed()
+		{
+			if (auto a = LookedAt()) {
+				return a;
+			}
+			const auto   player = RE::PlayerCharacter::GetSingleton();
+			const float  z = player->GetAngleZ(), x = player->GetAngleX();
+			const Vec3   facing{ std::sin(z) * std::cos(x), std::cos(z) * std::cos(x), -std::sin(x) };
+			RE::ActorPtr best;
+			float        closest = 0.94f;  // cosine of 20 degrees
+			for (const auto& h : RE::ProcessLists::GetSingleton()->highActorHandles) {
+				auto a = h.get();
+				if (!a || a->IsPlayerRef() || player->GetDistance(a.get()) > 1500) {
+					continue;
+				}
+				const auto to = From(a->GetPosition() - player->GetPosition());
+				const auto length = Length(to);
+				if (const float c = length > 1 ? (to.x * facing.x + to.y * facing.y + to.z * facing.z) / length : 0; c > closest) {
+					closest = c;
+					best = std::move(a);
+				}
+			}
+			return best;
+		}
+
+		void TogglePartner(RE::Actor* a)
+		{
+			if (!a) {
+				Say("Look at someone and cast it again.");
+				return;
+			}
+			const std::string name = a->GetDisplayFullName();
+			if (std::erase(chosenPartners, a->GetFormID())) {
+				Say(name + (IsPartner(a) ? " is still a partner because of your settings." : " is no longer your snuggle partner."));
+			} else if (IsPartner(a)) {
+				Say(name + " is already your snuggle partner.");
+			} else if (const auto why = WhyNot(a, true); !why.empty()) {
+				Say(why + ".");
+			} else if (a->IsHostileToActor(RE::PlayerCharacter::GetSingleton())) {
+				Say(name + " would rather fight you.");
+			} else {
+				chosenPartners.push_back(a->GetFormID());
+				Say(name + " is now your snuggle partner.");
+			}
+		}
+
+		class Casting final : public RE::BSTEventSink<RE::TESSpellCastEvent>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(const RE::TESSpellCastEvent* e, RE::BSTEventSource<RE::TESSpellCastEvent>*) override
+			{
+				if (e && e->object && e->object->IsPlayerRef()) {
+					if (const auto spell = PartnerSpell(); spell && spell->GetFormID() == e->spell) {
+						Later([] {
+							Lock l(lock);
+							TogglePartner(Aimed().get());
+						});
+					}
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+
 		class Keys final : public RE::BSTEventSink<RE::InputEvent*>
 		{
 		public:
@@ -1040,7 +1126,7 @@ namespace Snuggle::Scene
 						Later([] {
 							Lock l(lock);
 							if (!st.active && !DoBed()) {
-								Say("No follower is lying down next to you.");
+								Say("No snuggle partner is lying down next to you.");
 							}
 						});
 					} else if (PartnerIsSitting()) {
@@ -1070,6 +1156,11 @@ namespace Snuggle::Scene
 		BoxMessage::func = REL::Relocation<std::uintptr_t>{ RE::VTABLE_MessageBoxMenu[0] }.write_vfunc(0x4, BoxMessage::Thunk);
 		static Keys keys;
 		RE::BSInputDeviceManager::GetSingleton()->AddEventSink(&keys);
+		static Casting casting;
+		RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink<RE::TESSpellCastEvent>(&casting);
+		if (!PartnerSpell()) {
+			logger::error("EmbersAndEmbraces.esp is not enabled: no partner spell. Partners can still be chosen in the menu");
+		}
 		logger::info("Hooks installed");
 	}
 
@@ -1100,10 +1191,12 @@ namespace Snuggle::Scene
 		std::ranges::sort(poses, {}, &Pose::name);
 		logger::info("{} animations loaded", poses.size());
 
-		try {
-			if (std::ifstream in(kDir / "settings.json"); in) {
+		// defaults.json comes with the mod and is never written to; settings.json holds the player's own choices.
+		for (const auto file : { "defaults.json", "settings.json" }) try {
+			if (std::ifstream in(kDir / file); in) {
 				const auto j = nlohmann::json::parse(in);
-				settings.partnerName = j.value("partnerName", settings.partnerName);
+				settings.partners = j.value("partners", settings.partners);
+				settings.anyFollower = j.value("anyFollower", settings.anyFollower);
 				settings.hotkey = j.value("hotkey", settings.hotkey);
 				settings.fade = std::clamp(j.value("fadeSeconds", settings.fade), 0.0f, 5.0f);
 				settings.motion = std::clamp(j.value("motion", settings.motion), 0.0f, 3.0f);
@@ -1133,6 +1226,49 @@ namespace Snuggle::Scene
 		anyActive = false;
 	}
 
+	void GiveSpell()
+	{
+		const auto player = RE::PlayerCharacter::GetSingleton();
+		if (const auto spell = PartnerSpell(); spell && player && !player->HasSpell(spell)) {
+			player->AddSpell(spell);
+		}
+	}
+
+	std::vector<Known> Partners()
+	{
+		Lock                 l(lock);
+		std::vector<Known> out;
+		for (const auto id : chosenPartners) {
+			const auto a = RE::TESForm::LookupByID<RE::Actor>(id);
+			out.push_back({ id, a ? a->GetDisplayFullName() : "Someone who is not in the game any more" });
+		}
+		return out;
+	}
+	std::vector<Known> PossiblePartners()
+	{
+		Lock                 l(lock);
+		std::vector<Known> out;
+		for (const auto& c : FindNearby([](RE::Actor* a) { return !IsPartner(a); })) {
+			if (const auto a = c.handle.get()) {
+				out.push_back({ a->GetFormID(), c.name });
+			}
+		}
+		return out;
+	}
+	void SetPartner(RE::FormID id, bool on)
+	{
+		Later([=] {
+			Lock l(lock);
+			if (on != std::ranges::contains(chosenPartners, id)) {
+				if (const auto a = RE::TESForm::LookupByID<RE::Actor>(id)) {
+					TogglePartner(a);
+				} else {
+					std::erase(chosenPartners, id);
+				}
+			}
+		});
+	}
+
 	std::vector<Pose> Poses()
 	{
 		Lock l(lock);
@@ -1141,7 +1277,7 @@ namespace Snuggle::Scene
 	std::vector<Candidate> Nearby()
 	{
 		Lock l(lock);
-		return FindNearby();
+		return FindNearby(IsPartner);
 	}
 	Settings GetSettings()
 	{
@@ -1337,11 +1473,22 @@ namespace Snuggle::Scene
 					i->WriteRecordData(id);
 				}
 			}
+			if (!chosenPartners.empty() && i->OpenRecord('PART', 1)) {
+				for (const auto id : chosenPartners) {
+					i->WriteRecordData(id);
+				}
+			}
 		});
 		s->SetLoadCallback([](SKSE::SerializationInterface* i) {
 			std::uint32_t type, version, length;
 			while (i->GetNextRecordInfo(type, version, length)) {
 				RE::FormID old = 0, now = 0;
+				for (; type == 'PART' && length >= sizeof(old) && i->ReadRecordData(old); length -= sizeof(old)) {
+					if (i->ResolveFormID(old, now)) {
+						Lock l(lock);
+						chosenPartners.push_back(now);
+					}
+				}
 				if (type == 'ACTV' && i->ReadRecordData(old)) {
 					const bool ok = i->ResolveFormID(old, now);
 					Later([=] {
@@ -1353,6 +1500,10 @@ namespace Snuggle::Scene
 				}
 			}
 		});
-		s->SetRevertCallback([](SKSE::SerializationInterface*) { ResetAll(false); });
+		s->SetRevertCallback([](SKSE::SerializationInterface*) {
+			ResetAll(false);
+			Lock l(lock);
+			chosenPartners.clear();
+		});
 	}
 }

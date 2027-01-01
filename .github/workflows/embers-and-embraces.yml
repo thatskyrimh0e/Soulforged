@@ -54,6 +54,8 @@ jobs:
           Copy-Item -Recurse data package
           Copy-Item build/Release/EmbersAndEmbraces.dll package/SKSE/Plugins/
           Copy-Item README.md, LICENSE "package/SKSE/Plugins/EmbersAndEmbraces/"
+          Copy-Item -Recurse package personal
+          '{ "partners": "Kaidan, Val Serano" }' | Set-Content personal/SKSE/Plugins/EmbersAndEmbraces/defaults.json
       - name: Check the DLL
         run: |
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
@@ -69,4 +71,10 @@ jobs:
         with:
           name: EmbersAndEmbraces
           path: mods/EmbersAndEmbraces/package
+          if-no-files-found: error
+      # The same, with partners already set.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmbersAndEmbraces-Kaidan-and-Val
+          path: mods/EmbersAndEmbraces/personal
           if-no-files-found: error

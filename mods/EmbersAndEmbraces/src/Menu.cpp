@@ -581,6 +581,44 @@ namespace Snuggle::Menu
 			}
 		}
 
+		void __stdcall PartnersPage()
+		{
+			ui::TextWrapped("Cast the Snuggle Partner spell while looking at someone, or choose them here. This list belongs to this save.");
+			ui::Spacing();
+			const auto partners = Scene::Partners();
+			if (partners.empty()) {
+				ui::TextDisabled("Nobody chosen yet.");
+			}
+			for (const auto& p : partners) {
+				if (ui::Button(("Remove##" + std::to_string(p.id)).c_str())) {
+					Scene::SetPartner(p.id, false);
+				}
+				ui::SameLine();
+				ui::TextUnformatted(p.name.c_str());
+			}
+			ui::SetNextItemWidth(320);
+			if (ui::BeginCombo("##add", "Add someone nearby...")) {
+				for (const auto& p : Scene::PossiblePartners()) {
+					if (ui::Selectable((p.name + "##" + std::to_string(p.id)).c_str(), false)) {
+						Scene::SetPartner(p.id, true);
+					}
+				}
+				ui::EndCombo();
+			}
+			ui::Separator();
+			auto s = Scene::GetSettings();
+			char names[256]{};
+			s.partners.copy(names, sizeof(names) - 1);
+			ui::TextUnformatted("Always my partners, in every save (names, with commas between)");
+			ui::SetNextItemWidth(420);
+			bool changed = ui::InputText("##always", names, sizeof(names));
+			changed |= ui::Checkbox("Every follower is a partner", &s.anyFollower);
+			if (changed) {
+				s.partners = names;
+				Scene::SetSettings(s);
+			}
+		}
+
 		void __stdcall SettingsPage()
 		{
 			auto s = Scene::GetSettings();
@@ -594,9 +632,6 @@ namespace Snuggle::Menu
 					changed = true;
 				}
 			};
-			text("Preferred partner", s.partnerName);
-			ui::TextDisabled("Works with every follower. This one is chosen first when you are not looking at anyone.");
-
 			static std::atomic<bool> listening{ false };
 			static std::atomic<std::uint32_t> heard{ 0 };
 			static const auto* const input = SKSEMenuFramework::AddInputEvent([](RE::InputEvent* e) -> bool {
@@ -670,6 +705,7 @@ namespace Snuggle::Menu
 		painter.Load();
 		SKSEMenuFramework::SetSection("Embers & Embraces");
 		SKSEMenuFramework::AddSectionItem("Snuggle", Page);
+		SKSEMenuFramework::AddSectionItem("Partners", PartnersPage);
 		SKSEMenuFramework::AddSectionItem("Settings", SettingsPage);
 		window = SKSEMenuFramework::AddWindow(Floating, true);
 	}

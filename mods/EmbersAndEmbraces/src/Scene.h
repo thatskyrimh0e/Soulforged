@@ -9,7 +9,8 @@ namespace Snuggle::Scene
 {
 	struct Settings
 	{
-		std::string   partnerName{ "Kaidan" };  // picked first when nobody is under the crosshair
+		std::string   partners;                 // names, with commas: partners in every save without casting the spell
+		bool          anyFollower{ false };     // every follower counts as a partner
 		std::uint32_t hotkey{ 0x25 };           // DirectInput scan code, K
 		float         fade{ 1.2f };             // seconds to settle into a pose
 		float         motion{ 1.0f };           // strength of breathing and small movements
@@ -45,6 +46,12 @@ namespace Snuggle::Scene
 		std::string     name;
 	};
 
+	struct Known
+	{
+		RE::FormID  id{};
+		std::string name;
+	};
+
 	/// A copy of what the menu needs to draw, taken under the lock.
 	struct View
 	{
@@ -65,13 +72,17 @@ namespace Snuggle::Scene
 	void ResetAll(bool touchGame);  // drop the scene at once
 
 	std::vector<Pose>      Poses();
-	std::vector<Candidate> Nearby();
+	std::vector<Candidate> Nearby();  // partners who are close enough to start with
+	std::vector<Known>     Partners();  // chosen with the spell or the menu in this save
+	std::vector<Known>     PossiblePartners();  // others close by
 	Settings               GetSettings();
 	void                   SetSettings(const Settings& s);
 	std::string            Status();  // last thing worth telling the player
 	View                   GetView();
 
 	// All of these may be called from the menu; the work happens on the game's own thread.
+	void GiveSpell();  // once a game is loaded
+	void SetPartner(RE::FormID id, bool on);
 	void Start(int pose, std::optional<RE::ActorHandle> partner, Spot spot);
 	void AskForRoom();  // "Is there room for me?" - the partner is already sitting
 	bool PartnerIsSitting();
