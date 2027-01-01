@@ -32,7 +32,7 @@ jobs:
           submodules: recursive
       - name: Move CommonLib out of the repository
         run: Move-Item ../../commonlib $env:RUNNER_TEMP/commonlib
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/AppData/Local/vcpkg/archives
           key: vcpkg-${{ hashFiles('mods/SnuggleInSkyrim/vcpkg.json') }}
@@ -43,6 +43,10 @@ jobs:
             "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
             -DCOMMONLIB_PREBUILT_MULTICONFIG=ON -DVCPKG_TARGET_TRIPLET=x64-windows-static-md -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
             "-DCOMMONLIB_DIR=$env:RUNNER_TEMP/commonlib"
+      - uses: actions/cache/save@v4
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('mods/SnuggleInSkyrim/vcpkg.json') }}
       - name: Build
         run: cmake --build build --config Release --parallel
       - name: Package
