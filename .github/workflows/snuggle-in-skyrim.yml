@@ -1,0 +1,57 @@
+name: Snuggle in Skyrim
+
+on:
+  push:
+    paths: [ "mods/SnuggleInSkyrim/**", ".github/workflows/snuggle-in-skyrim.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh mods/SnuggleInSkyrim/tests/run.sh
+
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: mods/SnuggleInSkyrim
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alandtse/CommonLibVR
+          ref: v22.8.0
+          path: commonlib
+          submodules: recursive
+      - name: Move CommonLib out of the repository
+        run: Move-Item ../../commonlib $env:RUNNER_TEMP/commonlib
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('mods/SnuggleInSkyrim/vcpkg.json') }}
+      - name: Configure
+        run: |
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch --quiet origin 00c5775211f45cd08b37fce0484b4cb940e422ab
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
+            "-DCOMMONLIB_DIR=$env:RUNNER_TEMP/commonlib"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Package
+        run: |
+          Copy-Item -Recurse data package
+          Copy-Item build/Release/SnuggleInSkyrim.dll package/SKSE/Plugins/
+          Copy-Item README.md, LICENSE "package/SKSE/Plugins/SnuggleInSkyrim/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnuggleInSkyrim
+          path: mods/SnuggleInSkyrim/package
+          if-no-files-found: error

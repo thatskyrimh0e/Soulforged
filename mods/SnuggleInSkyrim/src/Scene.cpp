@@ -1,0 +1,1270 @@
+#include "Scene.h"
+
+#include <chrono>
+#include <fstream>
+#include <mutex>
+#include <nlohmann/json.hpp>
+#include <unordered_set>
+
+namespace Snuggle::Scene
+{
+	namespace
+	{
+		using Clock = std::chrono::steady_clock;
+		using Lock = std::lock_guard<std::recursive_mutex>;
+		const std::filesystem::path kDir{ "Data/SKSE/Plugins/SnuggleInSkyrim" };
+		constexpr float             kReach = 2000.0f;
+
+		// ---- conversions ------------------------------------------------------
+		Vec3         From(const RE::NiPoint3& p) { return { p.x, p.y, p.z }; }
+		RE::NiPoint3 To(const Vec3& v) { return { v.x, v.y, v.z }; }
+		Xform        From(const RE::NiTransform& t) { return { FromMatrix(t.rotate.entry), From(t.translate), t.scale }; }
+		void         Put(RE::NiTransform& t, const Xform& x)  // scale is left to whoever owns it
+		{
+			ToMatrix(x.rot, t.rotate.entry);
+			t.translate = To(x.pos);
+		}
+
+		/// One joint of a live skeleton. Some skeletons keep their joints in a flat table, with or without a node.
+		struct Joint
+		{
+			RE::NiAVObject*                    node{};
+			RE::BSFlattenedBoneTree::BoneEntry* entry{};
+			bool                               posed{};
+
+			Xform Local() const { return From(entry ? entry->local : node->local); }
+			Xform World() const { return From(entry ? entry->world : node->world); }
+			void  Set(const Xform& x) const
+			{
+				if (entry) {
+					Put(entry->local, x);
+				}
+				if (node) {
+					Put(node->local, x);
+				}
+			}
+		};
+
+		struct Person
+		{
+			RE::ActorHandle                           handle;
+			std::string                               name;
+			RE::NiPointer<RE::NiAVObject>             root;  // keeps the 3D alive while we hold joints into it
+			Joint                                     comParent;
+			Skeleton                                  skel;
+			std::vector<Joint>                        joints;
+			std::vector<Xform>                        original;  // to put back afterwards
+			std::vector<Xform>                        live;      // what the game's own animation is doing underneath
+			std::vector<RE::NiPointer<RE::NiAVObject>> hidden;
+			Solved                                    from, now;
+			std::optional<Xform>                      comLocal;  // last COM written, for the animation hook
+			int                                       eyes{ -1 };
+		};
+
+		struct State
+		{
+			bool                  active{}, ending{}, swapped{}, unsaved{};
+			Mode                  mode{ Mode::kOwn };
+			bool                  inFurniture{};  // kBed: the player really is in a bed, so getting up can be seen
+			RE::NiPoint3          startedAt;
+			int                   pose{ -1 };
+			std::array<Person, 2> people;  // index = role in the pose file
+			Xform                 base;    // surface before the player's placement changes
+			std::string           spotKey, spotName;
+			Placement             placement;
+			PoseAdjust            adjust, saved;
+			Placement             savedPlacement;
+			double                time{};
+			float                 blend{};
+			Clock::time_point     last;
+		};
+
+		std::recursive_mutex           lock;
+		std::vector<Pose>              poses;
+		Settings                       settings;
+		std::map<std::string, Placement> placements;
+		State                          st;
+		std::string                    status{ "Ready." };
+		std::atomic<bool>              anyActive{ false }, taskQueued{ false };
+		std::atomic<Clock::rep>        lastTick{ 0 };
+
+		void Say(std::string text, bool hud = true)
+		{
+			logger::info("{}", text);
+			if (hud) {
+				RE::SendHUDMessage::ShowHUDMessage(("Snuggle: " + text).c_str());
+			}
+			status = std::move(text);
+		}
+		void Later(std::function<void()> fn)
+		{
+			SKSE::GetTaskInterface()->AddTask([fn = std::move(fn)] {
+				try {
+					fn();
+				} catch (const std::exception& e) {
+					Lock l(lock);
+					Say("Something went wrong: "s + e.what());
+				}
+			});
+		}
+
+		// ---- Papyrus natives: the same switches scripts use, so nothing here depends on game version
+		template <class... Args>
+		void CallActor(RE::Actor* actor, const char* fn, Args... args)
+		{
+			const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+			const auto policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
+			if (!policy || !actor) {
+				return;
+			}
+			const auto handle = policy->GetHandleForObject(static_cast<RE::VMTypeID>(RE::FormType::ActorCharacter), actor);
+			if (handle == policy->EmptyHandle()) {
+				return;
+			}
+			RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
+			vm->DispatchMethodCall(handle, "Actor", fn, RE::MakeFunctionArguments(std::move(args)...), cb);
+		}
+		template <class... Args>
+		void CallGame(const char* fn, Args... args)
+		{
+			if (const auto vm = RE::BSScript::Internal::VirtualMachine::GetSingleton()) {
+				RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> cb;
+				vm->DispatchStaticCall("Game", fn, RE::MakeFunctionArguments(std::move(args)...), cb);
+			}
+		}
+		void LockControls(bool on)
+		{
+			// movement, fighting, camera switch, looking, sneaking, menus, activate, journal, disable type
+			if (on) {
+				CallGame("ForceThirdPerson");
+				CallGame("DisablePlayerControls", true, true, true, false, true, false, true, false, 0);
+			} else {
+				CallGame("EnablePlayerControls", true, true, true, true, true, true, true, true, 0);
+			}
+		}
+
+		// ---- who --------------------------------------------------------------
+		bool Contains(std::string_view text, std::string_view part)
+		{
+			const auto same = [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); };
+			return !part.empty() && !std::ranges::search(text, part, same).empty();
+		}
+
+		/// Empty if the actor can take part, otherwise why not.
+		std::string WhyNot(RE::Actor* a, bool furnitureIsFine = false)
+		{
+			if (!a) {
+				return "nobody there";
+			}
+			const std::string name = a->IsPlayerRef() ? "You" : a->GetDisplayFullName();
+			const auto        is = a->IsPlayerRef() ? " are " : " is ";
+			const auto        race = a->GetRace();
+			if (!race || race->IsChildRace() || a->IsChild()) {
+				return name + is + "not an adult";
+			}
+			if (a->IsDead()) {
+				return name + is + "dead";
+			}
+			if (a->IsInCombat()) {
+				return name + is + "in combat";
+			}
+			if (a->IsOnMount()) {
+				return name + is + "riding";
+			}
+			if (const auto s = a->AsActorState(); !furnitureIsFine && s && s->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
+				return name + is + "using furniture. Stand up first";
+			}
+			const auto root = a->Get3D(false);
+			if (!root) {
+				return name + is + "not loaded";
+			}
+			if (!root->GetObjectByName(kCom) || !root->GetObjectByName("NPC L Hand [LHnd]") || !root->GetObjectByName("NPC L Foot [Lft ]")) {
+				return name + " does not have a human-shaped skeleton";
+			}
+			return {};
+		}
+
+		/// HSF Travel System also steers these skeletons while carrying, so do not fight it.
+		bool BusyWithHsf()
+		{
+			const auto data = RE::TESDataHandler::GetSingleton();
+			for (const RE::FormID id : { 0x840u, 0x841u }) {
+				if (const auto g = data->LookupForm<RE::TESGlobal>(id, "HSF Carrying.esp"); g && g->value != 0.0f) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		std::vector<Candidate> FindNearby(bool furnitureIsFine = true)
+		{
+			std::vector<std::pair<float, Candidate>> found;
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			const auto lists = RE::ProcessLists::GetSingleton();
+			if (player && lists) {
+				for (const auto& h : lists->highActorHandles) {
+					const auto a = h.get();
+					if (!a || a->IsPlayerRef() || player->GetDistance(a.get()) > kReach || !WhyNot(a.get(), furnitureIsFine).empty() || a->IsHostileToActor(player)) {
+						continue;
+					}
+					float rank = player->GetDistance(a.get());
+					rank += Contains(a->GetDisplayFullName(), settings.partnerName) ? 0 : a->IsPlayerTeammate() ? kReach : 2 * kReach;
+					found.push_back({ rank, { h, a->GetDisplayFullName() } });
+				}
+			}
+			std::ranges::sort(found, {}, [](const auto& p) { return p.first; });
+			std::vector<Candidate> out;
+			for (auto& f : found) {
+				out.push_back(std::move(f.second));
+			}
+			return out;
+		}
+
+		std::string FormKey(const RE::TESForm* f)
+		{
+			if (!f) {
+				return "none";
+			}
+			const auto  file = f->GetFile(0);
+			std::string s = file ? std::format("{}_{:06X}", file->GetFilename(), f->GetLocalFormID()) : "generated";
+			for (auto& c : s) {
+				if (!std::isalnum(static_cast<unsigned char>(c))) {
+					c = '_';
+				}
+			}
+			return s;
+		}
+
+		// ---- where ------------------------------------------------------------
+		Xform Upright(const RE::NiPoint3& pos, float heading) { return { AxisAngle({ 0, 0, 1 }, -heading), From(pos), 1 }; }
+
+		const RE::BSFurnitureMarker* Marker(RE::TESObjectREFR* ref, bool sleepOnly)
+		{
+			const auto base = ref ? ref->GetBaseObject() : nullptr;
+			const auto root = ref ? ref->Get3D() : nullptr;
+			if (!base || !root || !base->Is(RE::FormType::Furniture)) {
+				return nullptr;
+			}
+			const auto node = RE::BSFurnitureMarkerNode::FindBSFurnitureMarkerNode(root);
+			if (!node) {
+				return nullptr;
+			}
+			for (const auto& m : node->markers) {
+				if (!sleepOnly || m.animationType.any(RE::BSFurnitureMarker::AnimationType::kSleep)) {
+					return &m;
+				}
+			}
+			return nullptr;
+		}
+
+		void UseFurniture(State& s, RE::TESObjectREFR* ref, const RE::BSFurnitureMarker* m)
+		{
+			const auto   root = ref->Get3D();
+			RE::NiPoint3 p = ref->GetPosition();
+			p.x = root->worldBound.center.x;
+			p.y = root->worldBound.center.y;
+			p.z += m->offset.z * ref->GetScale();
+			s.base = Upright(p, ref->GetAngleZ());
+			s.spotKey = FormKey(ref->GetBaseObject());
+			const std::string name = ref->GetDisplayFullName() ? ref->GetDisplayFullName() : "";
+			s.spotName = name.empty() ? "Furniture" : name;
+		}
+
+		bool ChooseSpot(State& s, const Pose& pose, Spot spot)
+		{
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			if (spot == Spot::kLookedAt) {
+				const auto pick = RE::CrosshairPickData::GetSingleton();
+				const auto ref = pick ? pick->GetActiveTarget().get() : nullptr;
+				if (const auto m = Marker(ref.get(), false)) {
+					UseFurniture(s, ref.get(), m);
+					return true;
+				}
+				Say("Look straight at a bed, couch or chair first.");
+				return false;
+			}
+			if (spot == Spot::kAuto && pose.surface == "lying") {
+				RE::TESObjectREFR* best = nullptr;
+				float              distance = 350;
+				RE::TES::GetSingleton()->ForEachReferenceInRange(player, distance, [&](RE::TESObjectREFR* ref) {
+					if (ref && Marker(ref, true) && player->GetDistance(ref) < distance) {
+						best = ref;
+						distance = player->GetDistance(ref);
+					}
+					return RE::BSContainer::ForEachResult::kContinue;
+				});
+				if (best) {
+					UseFurniture(s, best, Marker(best, true));
+					return true;
+				}
+			}
+			s.base = Upright(player->GetPosition(), player->GetAngleZ());
+			s.spotKey = "ground_" + pose.surface;
+			s.spotName = "Right here";
+			return true;
+		}
+
+		Xform Anchor() { return st.base * Xform{ AxisAngle({ 0, 0, 1 }, Rad(st.placement.turn)), st.placement.offset, 1 }; }
+
+		// ---- skeleton ---------------------------------------------------------
+		void Collect(RE::NiAVObject* node, int parent, std::vector<std::pair<Joint, Skeleton::Bone>>& out)
+		{
+			const int index = static_cast<int>(out.size());
+			out.push_back({ Joint{ node }, { node->name.c_str() ? node->name.c_str() : "", parent, From(node->local) } });
+			if (const auto n = node->AsNode()) {
+				for (const auto& c : n->GetChildren()) {
+					if (c && c->AsNode()) {
+						Collect(c.get(), index, out);
+					}
+				}
+			}
+		}
+
+		RE::BSFlattenedBoneTree* FindFlat(RE::NiAVObject* node)
+		{
+			if (const auto tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(node)) {
+				return tree;
+			}
+			if (const auto n = node->AsNode()) {
+				for (const auto& c : n->GetChildren()) {
+					if (const auto t = c ? FindFlat(c.get()) : nullptr) {
+						return t;
+					}
+				}
+			}
+			return nullptr;
+		}
+
+		void Bind(Person& p, RE::Actor* actor, const Pose& pose, int role)
+		{
+			p.root.reset(actor->Get3D(false));
+			if (!p.root) {
+				throw std::runtime_error("the skeleton is not loaded");
+			}
+			std::vector<std::pair<Joint, Skeleton::Bone>> all;
+			if (const auto tree = FindFlat(p.root.get())) {
+				auto&            data = tree->GetRuntimeData();
+				const auto       count = static_cast<int>(data.numBones);
+				std::vector<int> map(count, -1);
+				for (int i = 0; i < count; ++i) {  // parents come before children in the table
+					auto&             e = data.boneEntries[i];
+					const std::string name = e.nodeName.c_str() ? e.nodeName.c_str() : "";
+					const bool        isCom = name == kCom;
+					if (isCom && e.parentIndex >= 0) {
+						auto& pe = data.boneEntries[e.parentIndex];
+						p.comParent = { pe.node, &pe };
+					}
+					const int parent = e.parentIndex >= 0 && e.parentIndex < i ? map[e.parentIndex] : -1;
+					if (isCom || parent >= 0) {
+						map[i] = static_cast<int>(all.size());
+						all.push_back({ Joint{ e.node, &e }, { name, parent, From(e.local) } });
+					}
+				}
+			}
+			if (all.empty()) {
+				const auto com = p.root->GetObjectByName(kCom);
+				if (!com || !com->parent) {
+					throw std::runtime_error("the skeleton has no body centre");
+				}
+				p.comParent = { com->parent };
+				Collect(com, -1, all);
+			}
+			if (!p.comParent.node && !p.comParent.entry) {
+				throw std::runtime_error("the skeleton has no root");
+			}
+
+			// Keep only joints the pose drives and whatever sits between them.
+			std::vector<bool> keep(all.size());
+			for (std::size_t i = 0; i < all.size(); ++i) {
+				if (all[i].second.parent < 0 || pose.actors[role].bones.contains(all[i].second.name)) {
+					all[i].first.posed = true;
+					for (int k = static_cast<int>(i); k >= 0 && !keep[k]; k = all[k].second.parent) {
+						keep[k] = true;
+					}
+				}
+			}
+			p.skel.bones.clear();
+			p.joints.clear();
+			std::vector<int> map(all.size(), -1);
+			for (std::size_t i = 0; i < all.size(); ++i) {
+				if (keep[i]) {
+					auto& [joint, bone] = all[i];
+					map[i] = static_cast<int>(p.skel.bones.size());
+					bone.parent = bone.parent < 0 ? -1 : map[bone.parent];
+					p.skel.bones.push_back(bone);
+					p.joints.push_back(joint);
+				}
+			}
+			p.original.clear();
+			for (const auto& j : p.joints) {
+				p.original.push_back(j.Local());
+			}
+			p.live = p.original;
+			p.comLocal.reset();
+		}
+
+		float SizeOf(const Person& p) { return p.comParent.World().scale * p.original[0].scale; }
+
+		/// What the game's own animation is doing right now, relative to the surface.
+		Solved Snapshot(const Person& p)
+		{
+			Solved s;
+			s.com = Anchor().Inverse() * (p.comParent.World() * p.live[0]);
+			s.local = p.live;
+			s.world = p.skel.World(s.local, s.com);
+			return s;
+		}
+
+		/// Notes the game's animation before it is covered, unless what is there is still our own pose.
+		void Observe(Person& p)
+		{
+			bool ours = p.comLocal.has_value() && p.now.local.size() == p.joints.size();
+			for (std::size_t i = 1; ours && i < p.joints.size(); ++i) {
+				if (p.joints[i].posed) {
+					const auto a = p.joints[i].Local().rot;
+					const auto& b = p.now.local[i].rot;
+					ours = std::abs(a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z) > 0.99999f;
+				}
+			}
+			for (std::size_t i = 0; !ours && i < p.joints.size(); ++i) {
+				p.live[i] = p.joints[i].Local();
+			}
+		}
+
+		void Write(const Person& p)
+		{
+			for (std::size_t i = 1; i < p.joints.size() && i < p.now.local.size(); ++i) {
+				if (p.joints[i].posed) {
+					p.joints[i].Set(p.now.local[i]);
+				}
+			}
+			if (p.comLocal) {
+				p.joints[0].Set(*p.comLocal);
+			}
+		}
+
+		void Hide(Person& p)
+		{
+			for (const auto name : { "WEAPON", "SHIELD", "WeaponBack", "WeaponSword", "WeaponAxe", "WeaponMace", "WeaponDagger", "WeaponBow", "QUIVER" }) {
+				if (const auto n = p.root->GetObjectByName(name); n && !n->GetAppCulled()) {
+					n->SetAppCulled(true);
+					p.hidden.emplace_back(n);
+				}
+			}
+		}
+
+		void Eyes(Person& p, bool closed)
+		{
+			if (p.eyes == static_cast<int>(closed)) {
+				return;
+			}
+			if (const auto a = p.handle.get()) {
+				if (const auto face = a->GetFaceGenAnimationData()) {
+					face->SetEyesClosed(closed, false);
+					p.eyes = closed;
+				}
+			}
+		}
+
+		// ---- adjustments on disk -------------------------------------------------
+		std::filesystem::path AdjustFile(bool forPartner)
+		{
+			const auto  partner = st.people[st.swapped ? 1 : 0].handle.get();
+			std::string name = poses[st.pose].id;
+			if (forPartner) {
+				name += "@" + FormKey(partner ? partner->GetActorBase() : nullptr);
+			}
+			return kDir / "adjust" / (name + (st.swapped ? "_swapped.json" : ".json"));
+		}
+		void LoadAdjustments()
+		{
+			st.adjust = {};
+			try {
+				const auto own = AdjustFile(true);
+				st.adjust = LoadAdjust(settings.perPartner && std::filesystem::exists(own) ? own : AdjustFile(false));
+			} catch (const std::exception& e) {
+				Say("Could not read saved adjustments: "s + e.what());
+			}
+			st.saved = st.adjust;
+		}
+		void LoadPlacement()
+		{
+			const auto it = placements.find(st.spotKey);
+			st.placement = st.savedPlacement = it == placements.end() ? Placement{} : it->second;
+		}
+		void SaveSettings()
+		{
+			using nlohmann::json;
+			json spots = json::object();
+			for (const auto& [k, v] : placements) {
+				spots[k] = { v.offset.x, v.offset.y, v.offset.z, v.turn };
+			}
+			const json j{ { "partnerName", settings.partnerName }, { "hotkey", settings.hotkey }, { "fadeSeconds", settings.fade },
+				{ "motion", settings.motion }, { "hideWeapons", settings.hideWeapons }, { "perPartner", settings.perPartner },
+				{ "takeOverSpoon", settings.takeOverSpoon }, { "spoonWord", settings.spoonWord }, { "spoonPose", settings.spoonPose }, { "takeOverSleep", settings.takeOverSleep }, { "spots", spots } };
+			std::filesystem::create_directories(kDir);
+			std::ofstream(kDir / "settings.json", std::ios::trunc) << j.dump(1, '\t', false, json::error_handler_t::replace);
+		}
+
+		// ---- running the scene --------------------------------------------------
+		void Release(bool immediate)
+		{
+			if (!st.active) {
+				return;
+			}
+			if (!immediate) {
+				if (!st.ending) {
+					st.ending = true;
+					st.blend = 0;
+					for (auto& p : st.people) {
+						p.from = p.now;
+						Eyes(p, false);
+					}
+				}
+				return;
+			}
+			for (auto& p : st.people) {
+				if (p.root) {
+					for (std::size_t i = 0; i < p.joints.size(); ++i) {
+						if (p.joints[i].posed) {
+							p.joints[i].Set(p.original[i]);
+						}
+					}
+				}
+				for (const auto& n : p.hidden) {
+					n->SetAppCulled(false);
+				}
+				Eyes(p, false);
+				if (const auto a = p.handle.get(); a && !a->IsPlayerRef() && st.mode != Mode::kBed) {
+					CallActor(a.get(), "SetDontMove", false);
+				}
+			}
+			if (st.mode != Mode::kBed) {
+				LockControls(false);
+			}
+			st = {};
+			anyActive = false;
+		}
+
+		bool GotUp()
+		{
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			const auto sit = player->AsActorState()->GetSitSleepState();
+			if (st.inFurniture) {
+				return sit == RE::SIT_SLEEP_STATE::kNormal || sit == RE::SIT_SLEEP_STATE::kWantToStand || sit == RE::SIT_SLEEP_STATE::kWantToWake;
+			}
+			return player->GetPosition().GetDistance(st.startedAt) > 20;
+		}
+
+		void Advance()
+		{
+			Lock l(lock);
+			if (!st.active) {
+				return;
+			}
+			const auto  now = Clock::now();
+			const float dt = std::clamp(std::chrono::duration<float>(now - st.last).count(), 0.0f, 0.1f);
+			st.last = now;
+			lastTick = now.time_since_epoch().count();
+			st.time += dt;
+			st.blend = std::min(1.0f, st.blend + dt / std::max(settings.fade, 0.05f));
+
+			const auto& pose = poses[st.pose];
+			for (int i = 0; i < 2; ++i) {
+				auto&      p = st.people[i];
+				const auto a = p.handle.get();
+				if (!a || !a->Get3D(false) || a->IsDead()) {
+					Release(true);
+					Say("Stopped: someone left.");
+					return;
+				}
+				if (a->IsInCombat()) {
+					Release(true);
+					Say("Stopped: a fight broke out.");
+					return;
+				}
+				if (a->Get3D(false) != p.root.get()) {  // outfit or race change rebuilt the body
+					p.hidden.clear();
+					Bind(p, a.get(), pose, i);
+					if (settings.hideWeapons) {
+						Hide(p);
+					}
+					p.from = Snapshot(p);
+				}
+			}
+			if (st.mode == Mode::kBed && !st.ending && GotUp()) {
+				Release(false);
+			}
+			if (st.ending && st.blend >= 1) {
+				Release(true);
+				Say("Done.", false);
+				return;
+			}
+
+			const float t = st.blend * st.blend * (3 - 2 * st.blend);
+			const float s0 = SizeOf(st.people[0]), s1 = SizeOf(st.people[1]);
+			const auto  anchor = Anchor();
+			for (int i = 0; i < 2; ++i) {
+				auto& p = st.people[i];
+				auto  goal = st.ending ? Snapshot(p) : Evaluate(p.skel, pose, st.adjust, i, st.time, settings.motion, i ? s1 : s0, (s0 + s1) / 2);
+				p.now = st.blend < 1 ? Blend(p.skel, p.from, goal, t) : std::move(goal);
+				p.comLocal = p.comParent.World().Inverse() * (anchor * p.now.com);
+				Write(p);
+				RE::NiUpdateData data{};
+				p.root->Update(data);
+				if (!st.ending) {
+					const int want = st.adjust.actors[i].eyes;
+					Eyes(p, want >= 0 ? want == 1 : pose.actors[i].eyesClosed);
+				}
+			}
+		}
+
+		void SetPose(int index)
+		{
+			st.pose = index;
+			for (int i = 0; i < 2; ++i) {
+				auto& p = st.people[i];
+				p.from = p.now;
+			}
+			st.blend = 0;
+			st.ending = false;
+			LoadAdjustments();
+		}
+
+		int PoseById(std::string_view id)
+		{
+			const auto it = std::ranges::find(poses, id, &Pose::id);
+			return it == poses.end() ? -1 : static_cast<int>(it - poses.begin());
+		}
+		bool Sitting(RE::Actor* a) { return a && a->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSitting && !a->IsOnMount(); }
+
+		RE::ActorPtr LookedAt()
+		{
+			const auto   pick = RE::CrosshairPickData::GetSingleton();
+			const auto   ref = pick ? pick->GetActiveTarget().get() : RE::TESObjectREFRPtr{};
+			const auto   a = ref ? ref->As<RE::Actor>() : nullptr;
+			return RE::ActorPtr{ a };
+		}
+		RE::ActorPtr AnyPartner(const std::optional<RE::ActorHandle>& chosen)
+		{
+			if (chosen) {
+				return chosen->get();
+			}
+			if (auto a = LookedAt()) {
+				return a;
+			}
+			const auto near = FindNearby();
+			return near.empty() ? RE::ActorPtr{} : near.front().handle.get();
+		}
+
+		/// Common to every way of starting. `place` decides where once both skeletons are known.
+		template <class F>
+		bool Begin(int index, const RE::ActorPtr& partner, Mode mode, F place)
+		{
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			if (st.active) {
+				return false;
+			}
+			if (index < 0 || index >= static_cast<int>(poses.size())) {
+				Say("That animation is missing. Check the poses folder.");
+				return false;
+			}
+			if (BusyWithHsf()) {
+				Say("Finish being carried first.");
+				return false;
+			}
+			if (const auto why = WhyNot(player, mode == Mode::kBed); !why.empty()) {
+				Say(why + ".");
+				return false;
+			}
+			if (!partner || partner.get() == player) {
+				Say("No one to snuggle with nearby.");
+				return false;
+			}
+			if (const auto why = WhyNot(partner.get(), mode != Mode::kOwn); !why.empty()) {
+				Say(why + ".");
+				return false;
+			}
+			if (partner->IsHostileToActor(player) || player->GetDistance(partner.get()) > kReach) {
+				Say("They are hostile or too far away.");
+				return false;
+			}
+			State next;
+			next.pose = index;
+			next.mode = mode;
+			next.startedAt = player->GetPosition();
+			const std::array<RE::Actor*, 2> who{ partner.get(), player };
+			for (int i = 0; i < 2; ++i) {
+				auto& p = next.people[i];
+				p.handle = who[i]->GetHandle();
+				p.name = who[i]->GetDisplayFullName();
+				Bind(p, who[i], poses[index], i);
+			}
+			if (!place(next)) {
+				return false;
+			}
+			st = std::move(next);
+			LoadPlacement();
+			LoadAdjustments();
+			for (auto& p : st.people) {
+				p.from = p.now = Snapshot(p);
+				if (settings.hideWeapons) {
+					Hide(p);
+				}
+			}
+			if (mode != Mode::kBed) {
+				LockControls(true);
+				CallActor(partner.get(), "SetDontMove", true);
+			}
+			st.last = Clock::now();
+			st.active = true;
+			anyActive = true;
+			Say(std::format("{} with {}", poses[index].name, partner->GetDisplayFullName()), mode != Mode::kBed);
+			return true;
+		}
+
+		void DoStart(int index, const std::optional<RE::ActorHandle>& chosen, Spot spot)
+		{
+			Lock l(lock);
+			Begin(index, AnyPartner(chosen), Mode::kOwn, [&](State& s) { return ChooseSpot(s, poses[index], spot); });
+		}
+
+		Xform LiveCom(const Person& p) { return p.comParent.World() * p.live[0]; }
+
+		/// The partner keeps their seat; the surface is worked out from where their hips already are.
+		void DoSeat()
+		{
+			Lock       l(lock);
+			const auto partner = AnyPartner(std::nullopt);
+			if (!Sitting(partner.get())) {
+				Say("They need to be sitting down first.");
+				return;
+			}
+			const auto com = partner->Get3D(false) ? partner->Get3D(false)->GetObjectByName(kCom) : nullptr;
+			const bool chair = com && com->world.translate.z - partner->GetPositionZ() > 25;
+			const int  index = PoseById(chair ? "lap_seat" : "lap_sit");
+			Begin(index, partner, Mode::kSeat, [&](State& s) {
+				const auto& his = poses[index].actors[0];
+				const auto  at = LiveCom(s.people[0]);
+				s.base = Upright(To(at.pos), partner->GetAngleZ());
+				s.base.pos = s.base.pos - s.base.rot * (his.pos * SizeOf(s.people[0]));
+				s.spotKey = chair ? "seat" : "ground_seat";
+				s.spotName = partner->GetDisplayFullName() + "'s seat"s;
+				return true;
+			});
+		}
+
+		/// Lays ours over whatever lying-down animation is playing, in the same spot and direction.
+		/// False while the player is not lying down yet.
+		bool DoBed()
+		{
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			const auto root = player->Get3D(false);
+			const auto hips = root ? root->GetObjectByName(kCom) : nullptr;
+			const auto head = root ? root->GetObjectByName("NPC Head [Head]") : nullptr;
+			if (!hips || !head) {
+				return false;
+			}
+			const auto along = From(head->world.translate - hips->world.translate);
+			if (std::hypot(along.x, along.y) < 25 || std::abs(along.z) > 30) {
+				return false;
+			}
+			int index = PoseById(settings.spoonPose);
+			if (index < 0) {
+				std::vector<int> lying;
+				for (int i = 0; i < static_cast<int>(poses.size()); ++i) {
+					if (poses[i].surface == "lying") {
+						lying.push_back(i);
+					}
+				}
+				index = lying.empty() ? -1 : lying[static_cast<std::size_t>(Clock::now().time_since_epoch().count() / 1000) % lying.size()];
+			}
+			Begin(index, AnyPartner(std::nullopt), Mode::kBed, [&](State& s) {
+				const auto a = LiveCom(s.people[0]).pos, b = LiveCom(s.people[1]).pos;
+				Vec3       at = Length(a - b) < 90 ? Lerp(a, b, 0.5f) : b;  // between the two, if they are side by side already
+				at.z = b.z - 10.5f * SizeOf(s.people[1]);
+				s.base = { AxisAngle({ 0, 0, 1 }, -std::atan2(along.x, along.y)), at, 1 };
+				s.spotKey = "bedroll";
+				s.spotName = "Your bedroll";
+				s.inFurniture = player->AsActorState()->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal;
+				return true;
+			});
+			return true;
+		}
+
+		std::atomic<Clock::rep> bedUntil{ 0 };  // keep trying to start the bedroll snuggle until then
+
+		/// Called every frame: starts bedroll snuggles once the player has actually lain down.
+		void Watch()
+		{
+			static Clock::time_point next;
+			const auto               now = Clock::now();
+			if (now < next) {
+				return;
+			}
+			next = now + 250ms;
+			Lock l(lock);
+			if (st.active) {
+				return;
+			}
+			if (now.time_since_epoch().count() < bedUntil) {
+				if (DoBed()) {
+					bedUntil = 0;
+				}
+			} else if (settings.takeOverSleep) {
+				const auto lying = [](RE::Actor* a) { return a->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping; };
+				const auto player = RE::PlayerCharacter::GetSingleton();
+				if (player->Is3DLoaded() && lying(player)) {
+					const auto partner = AnyPartner(std::nullopt);
+					if (partner && lying(partner.get()) && player->GetDistance(partner.get()) < 150) {
+						DoBed();
+					}
+				}
+			}
+		}
+
+		// ---- hooks ------------------------------------------------------------
+		// The game's animation runs first; ours is written straight over it.
+		void AfterAnimation(RE::Actor* actor)
+		{
+			if (!anyActive) {
+				return;
+			}
+			Lock l(lock);
+			for (auto& p : st.people) {
+				if (st.active && p.root && p.comLocal && p.handle == actor->GetHandle() && actor->Get3D(false) == p.root.get()) {
+					Observe(p);
+					Write(p);
+				}
+			}
+		}
+
+		struct NpcAnimation
+		{
+			static void Thunk(RE::Character* a, float dt)
+			{
+				func(a, dt);
+				AfterAnimation(a);
+			}
+			static inline REL::Relocation<decltype(Thunk)> func;
+		};
+		struct PlayerAnimation
+		{
+			static void Thunk(RE::PlayerCharacter* a, float dt)
+			{
+				func(a, dt);
+				AfterAnimation(a);
+			}
+			static inline REL::Relocation<decltype(Thunk)> func;
+		};
+		// The camera updates once per frame on the main thread after everyone has moved.
+		template <class T>
+		struct CameraUpdate
+		{
+			static void Thunk(T* state, RE::BSTSmartPointer<RE::TESCameraState>& next)
+			{
+				try {
+					Watch();
+					if (anyActive) {
+						Advance();
+					}
+				} catch (const std::exception& e) {
+					Lock l(lock);
+					Release(true);
+					Say("Stopped: "s + e.what());
+				}
+				func(state, next);
+			}
+			static inline REL::Relocation<decltype(Thunk)> func;
+		};
+
+		// ---- the "spoon" button in other mods' bedroll menus ----------------------
+		/// Stands in for a message box's own callback: passes the choice on, then checks what was chosen.
+		class Listener final : public RE::IMessageBoxCallback
+		{
+		public:
+			TES_HEAP_REDEFINE_NEW();
+			Listener(RE::BSTSmartPointer<RE::IMessageBoxCallback> original, std::vector<std::string> buttons, std::uint8_t offset) :
+				original(std::move(original)), buttons(std::move(buttons)), offset(offset)
+			{}
+			void operator()(std::uint8_t button) override
+			{
+				if (original) {
+					(*original)(button);
+				}
+				Lock              l(lock);
+				const std::size_t i = static_cast<std::uint8_t>(button - offset);
+				if (settings.takeOverSpoon && i < buttons.size() && Contains(buttons[i], settings.spoonWord)) {
+					logger::info("\"{}\" chosen; waiting for you to lie down", buttons[i]);
+					bedUntil = (Clock::now() + 25s).time_since_epoch().count();
+				}
+			}
+
+			RE::BSTSmartPointer<RE::IMessageBoxCallback> original;
+			std::vector<std::string>                     buttons;
+			std::uint8_t                                 offset;
+		};
+		struct BoxMessage
+		{
+			static RE::UI_MESSAGE_RESULTS Thunk(RE::MessageBoxMenu* menu, RE::UIMessage& message)
+			{
+				const auto result = func(menu, message);
+				Lock       l(lock);
+				const auto box = settings.takeOverSpoon ? RE::MessageBoxMenu::GetCurrentMessageBoxData() : nullptr;
+				if (box && box->callback && !settings.spoonWord.empty()) {
+					std::vector<std::string> buttons;
+					for (const auto& b : box->buttonText) {
+						buttons.emplace_back(b.c_str() ? b.c_str() : "");
+					}
+					const bool wanted = std::ranges::any_of(buttons, [](const auto& b) { return Contains(b, settings.spoonWord); });
+					if (wanted && box->callback.get() != ours) {
+						const auto listener = new Listener(box->callback, std::move(buttons), box->buttonPressOffset);
+						box->callback = RE::BSTSmartPointer<RE::IMessageBoxCallback>{ listener };
+						ours = listener;
+					}
+				}
+				return result;
+			}
+			static inline REL::Relocation<decltype(Thunk)> func;
+			static inline RE::IMessageBoxCallback*         ours{};
+		};
+
+		class RoomAnswer final : public RE::IMessageBoxCallback
+		{
+		public:
+			TES_HEAP_REDEFINE_NEW();
+			void operator()(std::uint8_t button) override
+			{
+				if (button == 0) {
+					Later([] { DoSeat(); });
+				}
+			}
+		};
+
+		class Keys final : public RE::BSTEventSink<RE::InputEvent*>
+		{
+		public:
+			RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* events, RE::BSTEventSource<RE::InputEvent*>*) override
+			{
+				for (auto e = events ? *events : nullptr; e; e = e->next) {
+					const auto b = e->AsButtonEvent();
+					if (!b || !b->IsDown() || b->GetDevice() != RE::INPUT_DEVICE::kKeyboard) {
+						continue;
+					}
+					Lock l(lock);
+					const auto ui = RE::UI::GetSingleton();
+					if (b->GetIDCode() != settings.hotkey || !ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::Console::MENU_NAME) ||
+						ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) {
+						continue;
+					}
+					if (st.active) {
+						Stop();
+					} else if (PartnerIsSitting()) {
+						AskForRoom();
+					} else {
+						Start(std::max(0, PoseById("bed_cuddle")), std::nullopt, Spot::kAuto);
+					}
+				}
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+	}
+
+	// ---- public ---------------------------------------------------------------
+	void Install()
+	{
+		NpcAnimation::func = REL::Relocation<std::uintptr_t>{ RE::VTABLE_Character[0] }.write_vfunc(0x7D, NpcAnimation::Thunk);
+		PlayerAnimation::func = REL::Relocation<std::uintptr_t>{ RE::VTABLE_PlayerCharacter[0] }.write_vfunc(0x7D, PlayerAnimation::Thunk);
+		const auto camera = []<class T>(std::type_identity<T>, REL::VariantID table) {
+			CameraUpdate<T>::func = REL::Relocation<std::uintptr_t>{ table }.write_vfunc(0x3, CameraUpdate<T>::Thunk);
+		};
+		camera(std::type_identity<RE::ThirdPersonState>{}, RE::VTABLE_ThirdPersonState[0]);
+		camera(std::type_identity<RE::FreeCameraState>{}, RE::VTABLE_FreeCameraState[0]);
+		camera(std::type_identity<RE::FurnitureCameraState>{}, RE::VTABLE_FurnitureCameraState[0]);
+		camera(std::type_identity<RE::AutoVanityState>{}, RE::VTABLE_AutoVanityState[0]);
+		BoxMessage::func = REL::Relocation<std::uintptr_t>{ RE::VTABLE_MessageBoxMenu[0] }.write_vfunc(0x4, BoxMessage::Thunk);
+		static Keys keys;
+		RE::BSInputDeviceManager::GetSingleton()->AddEventSink(&keys);
+		logger::info("Hooks installed");
+	}
+
+	void LoadFiles()
+	{
+		Lock l(lock);
+		poses.clear();
+		std::error_code ec;
+		for (const auto& f : std::filesystem::directory_iterator(kDir / "poses", ec)) {
+			if (f.path().extension() != ".json") {
+				continue;
+			}
+			try {
+				auto p = LoadPose(f.path());
+				if (std::ranges::any_of(poses, [&](const Pose& o) { return o.id == p.id; })) {
+					throw std::runtime_error("another animation already uses the id " + p.id);
+				}
+				poses.push_back(std::move(p));
+			} catch (const std::exception& e) {
+				Say("Skipped an animation: "s + e.what(), false);
+			}
+		}
+		std::ranges::sort(poses, {}, &Pose::name);
+		logger::info("{} animations loaded", poses.size());
+
+		try {
+			if (std::ifstream in(kDir / "settings.json"); in) {
+				const auto j = nlohmann::json::parse(in);
+				settings.partnerName = j.value("partnerName", settings.partnerName);
+				settings.hotkey = j.value("hotkey", settings.hotkey);
+				settings.fade = std::clamp(j.value("fadeSeconds", settings.fade), 0.0f, 5.0f);
+				settings.motion = std::clamp(j.value("motion", settings.motion), 0.0f, 3.0f);
+				settings.hideWeapons = j.value("hideWeapons", settings.hideWeapons);
+				settings.perPartner = j.value("perPartner", settings.perPartner);
+				settings.takeOverSpoon = j.value("takeOverSpoon", settings.takeOverSpoon);
+				settings.spoonWord = j.value("spoonWord", settings.spoonWord);
+				settings.spoonPose = j.value("spoonPose", settings.spoonPose);
+				settings.takeOverSleep = j.value("takeOverSleep", settings.takeOverSleep);
+				const auto spots = j.value("spots", nlohmann::json::object());
+				for (const auto& [k, v] : spots.items()) {
+					placements[k] = { { v.at(0), v.at(1), v.at(2) }, v.at(3) };
+				}
+			}
+		} catch (const std::exception& e) {
+			Say("Settings file ignored: "s + e.what(), false);
+		}
+	}
+
+	void ResetAll(bool touchGame)
+	{
+		Lock l(lock);
+		if (touchGame) {
+			Release(true);
+		}
+		st = {};
+		anyActive = false;
+	}
+
+	std::vector<Pose> Poses()
+	{
+		Lock l(lock);
+		return poses;
+	}
+	std::vector<Candidate> Nearby()
+	{
+		Lock l(lock);
+		return FindNearby();
+	}
+	Settings GetSettings()
+	{
+		Lock l(lock);
+		return settings;
+	}
+	void SetSettings(const Settings& s)
+	{
+		Lock l(lock);
+		settings = s;
+		SaveSettings();
+	}
+	std::string Status()
+	{
+		Lock l(lock);
+		return status;
+	}
+
+	View GetView()
+	{
+		Lock l(lock);
+		View v;
+		v.active = st.active;
+		v.ending = st.ending;
+		if (st.active) {
+			v.poseIndex = st.pose;
+			v.poseId = poses[st.pose].id;
+			v.partnerName = st.people[st.swapped ? 1 : 0].name;
+			v.spotName = st.spotName;
+			for (int i = 0; i < 2; ++i) {
+				v.actorName[i] = st.people[i].name;
+				if (const auto a = st.people[i].handle.get(); a && a->GetActorBase()) {
+					v.female[i] = a->GetActorBase()->GetSex() == RE::SEX::kFemale;
+				}
+				v.role[i] = poses[st.pose].actors[i].role;
+				v.skeleton[i] = st.people[i].skel;
+				v.world[i] = st.people[i].now.world;
+				v.eyesClosed[i] = st.people[i].eyes == 1;
+			}
+			v.adjust = st.adjust;
+			v.placement = st.placement;
+			v.swapped = st.swapped;
+			v.unsaved = !(st.adjust == st.saved) || !(st.placement == st.savedPlacement);
+		}
+		return v;
+	}
+
+	void Start(int pose, std::optional<RE::ActorHandle> partner, Spot spot)
+	{
+		Later([=] { DoStart(pose, partner, spot); });
+	}
+	bool PartnerIsSitting()
+	{
+		Lock l(lock);
+		return Sitting(AnyPartner(std::nullopt).get());
+	}
+	void AskForRoom()
+	{
+		Later([] {
+			Lock       l(lock);
+			const auto partner = AnyPartner(std::nullopt);
+			if (st.active || !Sitting(partner.get())) {
+				return;
+			}
+			const auto text = std::format("{} is sitting down.", partner->GetDisplayFullName());
+			RE::BSTArray<RE::BSString> buttons;
+			buttons.push_back("Is there room for me?");
+			buttons.push_back("Maybe later");
+			RE::MessageBoxMenu::Create(RE::BSString(text.c_str()), RE::BSTSmartPointer<RE::IMessageBoxCallback>{ new RoomAnswer }, 0,
+				static_cast<RE::WARNING_TYPES>(0), static_cast<RE::UI_DEPTH_PRIORITY>(10), buttons);
+		});
+	}
+	void ChangePose(int pose)
+	{
+		Later([=] {
+			Lock l(lock);
+			if (st.active && pose >= 0 && pose < static_cast<int>(poses.size())) {
+				SetPose(pose);
+			}
+		});
+	}
+	void Stop()
+	{
+		Later([] {
+			Lock l(lock);
+			Release(false);
+		});
+	}
+	void SwapRoles()
+	{
+		Later([] {
+			Lock l(lock);
+			if (st.active && !st.ending) {
+				std::swap(st.people[0], st.people[1]);
+				st.swapped = !st.swapped;
+				SetPose(st.pose);
+			}
+		});
+	}
+	void SetAdjust(const PoseAdjust& a)
+	{
+		Lock l(lock);
+		st.adjust = a;
+	}
+	void SetPlacement(const Placement& p)
+	{
+		Lock l(lock);
+		st.placement = p;
+	}
+	void Save()
+	{
+		Lock l(lock);
+		if (!st.active) {
+			return;
+		}
+		try {
+			SaveAdjust(AdjustFile(settings.perPartner), st.adjust);
+			placements[st.spotKey] = st.placement;
+			SaveSettings();
+			st.saved = st.adjust;
+			st.savedPlacement = st.placement;
+			Say("Adjustments saved.", false);
+		} catch (const std::exception& e) {
+			Say("Could not save: "s + e.what());
+		}
+	}
+	void Revert()
+	{
+		Lock l(lock);
+		st.adjust = st.saved;
+		st.placement = st.savedPlacement;
+	}
+	void SaveAsNew(std::string name)
+	{
+		Lock l(lock);
+		if (!st.active || name.empty()) {
+			return;
+		}
+		std::string id = "my_";
+		for (const unsigned char c : name) {
+			id += std::isalnum(c) && c < 128 ? static_cast<char>(std::tolower(c)) : '_';
+		}
+		const auto taken = [&](const std::string& s) { return std::ranges::any_of(poses, [&](const Pose& p) { return p.id == s; }); };
+		for (int n = 2; const auto stem = id; taken(id); ++n) {
+			id = std::format("{}_{}", stem, n);
+			if (n > 999) {
+				break;
+			}
+		}
+		try {
+			auto baked = Bake({ &st.people[0].skel, &st.people[1].skel }, poses[st.pose], st.adjust, id, name);
+			SavePose(kDir / "poses" / (id + ".json"), baked);
+			poses.push_back(std::move(baked));  // at the end, so positions of the others stay valid
+			Say("Saved as a new animation: " + name, false);
+		} catch (const std::exception& e) {
+			Say("Could not save: "s + e.what());
+		}
+	}
+	void Rescue()
+	{
+		Later([] {
+			Lock l(lock);
+			Release(true);
+			LockControls(false);
+			for (const auto& h : RE::ProcessLists::GetSingleton()->highActorHandles) {
+				if (const auto a = h.get(); a && a->IsPlayerTeammate()) {
+					CallActor(a.get(), "SetDontMove", false);
+				}
+			}
+			Say("Everyone can move again.");
+		});
+	}
+	void KeepAlive()
+	{
+		const auto age = Clock::now().time_since_epoch().count() - lastTick.load();
+		if (anyActive && Clock::duration(age) > 60ms && !taskQueued.exchange(true)) {
+			SKSE::GetTaskInterface()->AddTask([] {
+				taskQueued = false;
+				Advance();
+			});
+		}
+	}
+
+	// A save made mid-snuggle would otherwise load with controls off and the partner rooted.
+	void RegisterSerialization()
+	{
+		const auto s = SKSE::GetSerializationInterface();
+		s->SetUniqueID('SNUG');
+		s->SetSaveCallback([](SKSE::SerializationInterface* i) {
+			Lock l(lock);
+			if (st.active && st.mode != Mode::kBed) {
+				const auto       a = st.people[st.swapped ? 1 : 0].handle.get();
+				const RE::FormID id = a ? a->GetFormID() : 0;
+				if (i->OpenRecord('ACTV', 1)) {
+					i->WriteRecordData(id);
+				}
+			}
+		});
+		s->SetLoadCallback([](SKSE::SerializationInterface* i) {
+			std::uint32_t type, version, length;
+			while (i->GetNextRecordInfo(type, version, length)) {
+				RE::FormID old = 0, now = 0;
+				if (type == 'ACTV' && i->ReadRecordData(old)) {
+					const bool ok = i->ResolveFormID(old, now);
+					Later([=] {
+						LockControls(false);
+						if (const auto a = ok ? RE::TESForm::LookupByID<RE::Actor>(now) : nullptr) {
+							CallActor(a, "SetDontMove", false);
+						}
+					});
+				}
+			}
+		});
+		s->SetRevertCallback([](SKSE::SerializationInterface*) { ResetAll(false); });
+	}
+}

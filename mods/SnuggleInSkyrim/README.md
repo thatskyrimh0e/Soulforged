@@ -1,0 +1,56 @@
+# Snuggle in Skyrim
+
+Clothed, wholesome cuddling for you and your follower (Kaidan is looked for first), with a live
+view in the menu that shows both bodies and lets you adjust them while the game runs.
+Skyrim SE and AE. No plugin slot, no Nemesis, FNIS or Pandora.
+
+> **Status:** builds and passes its offline tests, but has not been played yet. Keep a save from
+> before you install it.
+
+## Needs
+
+- [SKSE64](https://skse.silverlock.org/)
+- [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
+- SKSE Menu Framework (for the menu; the key works without it)
+
+Install the zip with MO2 or Vortex like any other mod.
+
+## Using it
+
+| When | What to do |
+| --- | --- |
+| **At a bedroll** | Click it and choose *spoon*, as you already do. Your bedroll mod stays in charge; this mod's animation plays over it until you get up. |
+| **They are sitting** | Press **K** and pick *"Is there room for me?"* You settle into their lap and they keep their seat. |
+| **Anywhere else** | Press **K** to start with whoever you are looking at, or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
+
+In the SKSE Menu Framework menu, **Snuggle** has the live view. Drag empty space to turn it, scroll
+to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring up its sliders.
+**Save** keeps your adjustments for that partner; **Save as new animation** adds a new one to the list.
+**Settings** has the key, the partner's name, and which animation *spoon* plays. If anyone ends up
+unable to move, use *Everyone is stuck: let us go*.
+
+The *spoon* choice is recognised by the word on the button in a normal message box. If your mod
+words it differently, change the word in Settings.
+
+Everyone involved has to be an adult, alive, out of combat and not hostile. Child races are refused.
+
+## Animations
+
+They are JSON files in `SKSE/Plugins/SnuggleInSkyrim/poses`. Each has two people, one rotation per
+joint, and small repeating movements such as breathing.
+
+## For developers
+
+- `src/Pose.*`, `Figure.*`, `LiveView.h`: no game code; tested by `tests/run.sh`
+- `src/Scene.*`: everything that touches the game; `src/Menu.cpp`: the menu
+- `tools/solve_poses.py`: works out the poses from contact, joint limits and body shape
+- `tools/make_mannequins.py`: builds the figures; `tools/preview.cpp`: draws every pose
+
+GitHub Actions builds the DLL (see `.github/workflows/snuggle-in-skyrim.yml`).
+
+## Licences
+
+This folder is GPL-3.0-or-later (`LICENSE`), because it links
+[CommonLibSSE-NG](https://github.com/alandtse/CommonLibVR). The figures come from
+[MakeHuman](https://github.com/makehumancommunity/makehuman)'s CC0 base mesh.
+SKSE Menu Framework's header and nlohmann/json are MIT (`extern/`).
