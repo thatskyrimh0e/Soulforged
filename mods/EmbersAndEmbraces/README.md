@@ -20,15 +20,24 @@ Install the zip with MO2 or Vortex like any other mod.
 
 | When | What to do |
 | --- | --- |
-| **At a bedroll** | Click it and choose *spoon*, as you already do. Your bedroll mod stays in charge; this mod's animation plays over it until you get up. |
+| **In a bed or bedroll** | Just lie down. The animation starts by itself once you both have, and plays until you get up. A partner who is only standing nearby joins you after a few seconds. Choosing *spoon* at a bedroll works too. |
 | **They are sitting** | Press **K** and pick *"Is there room for me?"* You settle into their lap and they keep their seat. |
 | **Anywhere else** | Press **K** to start with the partner you are looking at, or the nearest, or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
 
-In the SKSE Menu Framework menu, **Embers & Embraces > Snuggle** has the live view. Drag empty space to turn it, scroll
-to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring up its sliders.
-**Save** keeps your adjustments for that partner; **Save as new animation** adds a new one to the list.
-**Settings** has the key and which animation *spoon* plays. If anyone ends up
-unable to move, use *Everyone is stuck: let us go*.
+The menu (in SKSE Menu Framework, under **Embers & Embraces**) has three pages:
+
+- **Partners**: everyone you have chosen. Each has their own bedtime animation, side of the bed, and distance from
+  you, shown on two figures as you change it. These settings go by name and apply in every save.
+- **Pose editor**: the live view. Drag empty space to turn it, scroll to zoom, and drag a hand, foot or hip to move
+  it. Click any other joint to bring up its sliders. **Save** keeps your adjustments for that partner; **Save as new
+  animation** adds a new one to the list.
+- **Settings**: the key, which animation plays in bed, names that are always partners, and so on. If anyone ends up
+  unable to move, use *Everyone is stuck: let us go*.
+
+Everyone is shown and posed at their real height, and hands are moved to land in the right place when one of you is shorter.
+
+Lying down has to be something you can see: the game's own beds only open the sleep menu, so use a mod that
+makes you get in (such as Go to Bed).
 
 Kaidan - Immersive Features is supported directly, including its outdoor tent, which goes straight to
 spooning without asking. Other bedroll mods are recognised by the word *spoon* on a button in a normal
@@ -40,8 +49,7 @@ back to the other mod's animation, and again to return.
 
 You start with a spell called **Snuggle Partner** (illusion, free, either hand). Cast it while looking at
 someone to make them your partner; cast it on them again to undo it. You can have several, and each save
-remembers its own. The **Partners** page does the same, and can also list names that are always partners or
-count every follower. Nobody else is ever picked. Adjustments are kept separately for each partner.
+remembers its own. The **Partners** page does the same; **Settings** can list names that are always partners or count every follower. Nobody else is ever picked. Adjustments are kept separately for each partner.
 
 Everyone involved has to be an adult, alive, out of combat and not hostile. Child races are refused.
 

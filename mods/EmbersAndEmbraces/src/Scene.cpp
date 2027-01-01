@@ -66,12 +66,13 @@ namespace Snuggle::Scene
 		{
 			bool                  active{}, ending{}, swapped{}, unsaved{};
 			Mode                  mode{ Mode::kOwn };
+			bool                  rooted{};  // the partner was told to stay put
 			bool                  inFurniture{};  // kBed: the player really is in a bed, so getting up can be seen
 			RE::NiPoint3          startedAt;
 			int                   pose{ -1 };
 			std::array<Person, 2> people;  // index = role in the pose file
 			Xform                 base;    // surface before the player's placement changes
-			std::string           spotKey, spotName;
+			std::string           spotKey, spotName, habitKey;
 			Placement             placement;
 			PoseAdjust            adjust, saved;
 			Placement             savedPlacement;
@@ -85,6 +86,7 @@ namespace Snuggle::Scene
 		Settings                       settings;
 		std::vector<RE::FormID>        chosenPartners;  // by the spell or the menu; kept in the save
 		std::map<std::string, Placement> placements;
+		std::map<std::string, Habit>   habits;
 		State                          st;
 		std::string                    status{ "Ready." };
 		std::atomic<bool>              anyActive{ false }, taskQueued{ false };
@@ -211,19 +213,47 @@ namespace Snuggle::Scene
 			}
 			return false;
 		}
-		/// Named in the settings, so a partner in every save.
-		bool AlwaysPartner(RE::Actor* a)
+		/// Names in the settings: partners in every save.
+		std::vector<std::string> AlwaysNames()
 		{
-			std::stringstream names(settings.partners);
+			std::vector<std::string> out;
+			std::stringstream        names(settings.partners);
 			for (std::string n; std::getline(names, n, ',');) {
 				n.erase(0, n.find_first_not_of(' '));
 				n.erase(n.find_last_not_of(' ') + 1);
-				if (Contains(a->GetDisplayFullName(), n)) {
-					return true;
+				if (!n.empty()) {
+					out.push_back(std::move(n));
 				}
 			}
-			return false;
+			return out;
 		}
+		/// Habits go by name, so they carry over between saves and can be set before the partner has been met.
+		std::string HabitKey(std::string_view name)
+		{
+			for (auto& n : AlwaysNames()) {
+				if (Contains(name, n)) {
+					return n;
+				}
+			}
+			return std::string(name);
+		}
+		Habit HabitOf(const std::string& key)
+		{
+			const auto it = habits.find(key);
+			return it == habits.end() ? Habit{} : it->second;
+		}
+		bool AlwaysPartner(RE::Actor* a)
+		{
+			return std::ranges::any_of(AlwaysNames(), [&](const std::string& n) { return Contains(a->GetDisplayFullName(), n); });
+		}
+		bool IsFemale(RE::Actor* a) { return a->GetActorBase() && a->GetActorBase()->GetSex() == RE::SEX::kFemale; }
+		float HeightOf(RE::Actor* a)
+		{
+			const auto root = a->Get3D(false);
+			const auto com = root ? root->GetObjectByName(kCom) : nullptr;
+			return com ? com->world.scale : 1;
+		}
+		Candidate Describe(RE::Actor* a) { return { a->GetHandle(), a->GetDisplayFullName(), IsFemale(a), HeightOf(a) }; }
 		bool IsPartner(RE::Actor* a)
 		{
 			return a && !a->IsPlayerRef() &&
@@ -244,7 +274,7 @@ namespace Snuggle::Scene
 						a->IsHostileToActor(player)) {
 						continue;
 					}
-					found.push_back({ player->GetDistance(a.get()) + (a->IsPlayerTeammate() ? 0 : kReach), { h, a->GetDisplayFullName() } });
+					found.push_back({ player->GetDistance(a.get()) + (a->IsPlayerTeammate() ? 0 : kReach), Describe(a.get()) });
 				}
 			}
 			std::ranges::sort(found, {}, [](const auto& p) { return p.first; });
@@ -534,9 +564,13 @@ namespace Snuggle::Scene
 			for (const auto& [k, v] : placements) {
 				spots[k] = { v.offset.x, v.offset.y, v.offset.z, v.turn };
 			}
-			const json j{ { "partners", settings.partners }, { "anyFollower", settings.anyFollower }, { "hotkey", settings.hotkey }, { "fadeSeconds", settings.fade },
+			json people = json::object();
+			for (const auto& [k, h] : habits) {
+				people[k] = { { "animation", h.pose }, { "side", h.side }, { "shift", { h.shift.x, h.shift.y, h.shift.z } }, { "turn", h.turn } };
+			}
+			const json j{ { "habits", people }, { "partners", settings.partners }, { "anyFollower", settings.anyFollower }, { "hotkey", settings.hotkey }, { "fadeSeconds", settings.fade },
 				{ "motion", settings.motion }, { "hideWeapons", settings.hideWeapons }, { "perPartner", settings.perPartner },
-				{ "takeOverSpoon", settings.takeOverSpoon }, { "spoonWord", settings.spoonWord }, { "spoonPose", settings.spoonPose }, { "takeOverSleep", settings.takeOverSleep }, { "spots", spots } };
+				{ "takeOverSpoon", settings.takeOverSpoon }, { "spoonWord", settings.spoonWord }, { "spoonPose", settings.spoonPose }, { "onLyingDown", settings.onLyingDown }, { "joinMe", settings.joinMe }, { "spots", spots } };
 			std::filesystem::create_directories(kDir);
 			std::ofstream(kDir / "settings.json", std::ios::trunc) << j.dump(1, '\t', false, json::error_handler_t::replace);
 		}
@@ -570,7 +604,7 @@ namespace Snuggle::Scene
 					n->SetAppCulled(false);
 				}
 				Eyes(p, false);
-				if (const auto a = p.handle.get(); a && !a->IsPlayerRef() && st.mode != Mode::kBed) {
+				if (const auto a = p.handle.get(); a && !a->IsPlayerRef() && st.rooted) {
 					CallActor(a.get(), "SetDontMove", false);
 				}
 			}
@@ -638,10 +672,12 @@ namespace Snuggle::Scene
 
 			const float t = st.blend * st.blend * (3 - 2 * st.blend);
 			const float s0 = SizeOf(st.people[0]), s1 = SizeOf(st.people[1]);
+			const auto  adjust = WithHeights({ &st.people[0].skel, &st.people[1].skel }, pose,
+				WithHabit(pose, st.adjust, st.swapped ? 1 : 0, HabitOf(st.habitKey)), { s0, s1 });
 			const auto  anchor = Anchor();
 			for (int i = 0; i < 2; ++i) {
 				auto& p = st.people[i];
-				auto  goal = st.ending ? Snapshot(p) : Evaluate(p.skel, pose, st.adjust, i, st.time, settings.motion, i ? s1 : s0, (s0 + s1) / 2);
+				auto  goal = st.ending ? Snapshot(p) : Evaluate(p.skel, pose, adjust, i, st.time, settings.motion, i ? s1 : s0, (s0 + s1) / 2);
 				p.now = st.blend < 1 ? Blend(p.skel, p.from, goal, t) : std::move(goal);
 				p.comLocal = p.comParent.World().Inverse() * (anchor * p.now.com);
 				Write(p);
@@ -670,6 +706,26 @@ namespace Snuggle::Scene
 		{
 			const auto it = std::ranges::find(poses, id, &Pose::id);
 			return it == poses.end() ? -1 : static_cast<int>(it - poses.begin());
+		}
+		constexpr std::string_view kOther = "_other";  // id ending of the left-right mirrored poses
+
+		/// The same animation with the partner on the wanted side. `right`: the player is to the right of them.
+		int OnSide(int index, bool right)
+		{
+			if (index >= 0) {
+				const auto& p = poses[index];
+				const auto  id = p.id.ends_with(kOther) ? p.id.substr(0, p.id.size() - kOther.size()) : p.id + std::string(kOther);
+				if (const int other = PoseById(id); other >= 0 && right != (p.actors[1].pos.x > p.actors[0].pos.x)) {
+					return other;
+				}
+			}
+			return index;
+		}
+		int UsualPoseOf(const Habit& h)
+		{
+			int index = PoseById(h.pose);
+			index = index < 0 ? PoseById("bed_cuddle") : index;
+			return h.side ? OnSide(index, h.side == 1) : index;
 		}
 		bool Sitting(RE::Actor* a) { return a && a->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSitting && !a->IsOnMount(); }
 
@@ -772,6 +828,7 @@ namespace Snuggle::Scene
 			next.pose = index;
 			next.mode = mode;
 			next.startedAt = player->GetPosition();
+			next.habitKey = HabitKey(partner->GetDisplayFullName());
 			const std::array<RE::Actor*, 2> who{ partner.get(), player };
 			for (int i = 0; i < 2; ++i) {
 				auto& p = next.people[i];
@@ -793,6 +850,9 @@ namespace Snuggle::Scene
 			}
 			if (mode != Mode::kBed) {
 				LockControls(true);
+				st.rooted = true;
+			}
+			if (st.rooted) {
 				CallActor(partner.get(), "SetDontMove", true);
 			}
 			st.last = Clock::now();
@@ -805,7 +865,11 @@ namespace Snuggle::Scene
 		void DoStart(int index, const std::optional<RE::ActorHandle>& chosen, Spot spot)
 		{
 			Lock l(lock);
-			Begin(index, AnyPartner(chosen), Mode::kOwn, [&](State& s) { return ChooseSpot(s, poses[index], spot); });
+			const auto partner = AnyPartner(chosen);
+			if (index < 0 && partner) {
+				index = UsualPoseOf(HabitOf(HabitKey(partner->GetDisplayFullName())));
+			}
+			Begin(std::max(index, 0), partner, Mode::kOwn, [&](State& s) { return ChooseSpot(s, poses[s.pose], spot); });
 		}
 
 		Xform LiveCom(const Person& p) { return p.comParent.World() * p.live[0]; }
@@ -833,19 +897,25 @@ namespace Snuggle::Scene
 			});
 		}
 
-		constexpr std::string_view kOther = "_other";  // id ending of the left-right mirrored poses
-
 		/// Lays ours over whatever lying-down animation is playing, in the same spot and direction.
 		/// False until both are lying down: the follower often has to walk over first.
-		bool DoBed()
+		/// With `invite`, a partner who is only standing nearby gets in as well.
+		bool DoBed(bool invite)
 		{
 			const auto player = RE::PlayerCharacter::GetSingleton();
 			const auto along = Lying(player);
-			const auto partner = along ? BedPartner() : RE::ActorPtr{};
+			auto       partner = along ? BedPartner() : RE::ActorPtr{};
+			const bool joining = along && !partner && invite;
+			if (joining) {
+				partner = ClosestPartner(500, [](RE::Actor* a) {
+					return a->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kNormal && !a->IsMoving() && a->Get3D(false) && a->Get3D(false)->GetObjectByName(kCom) && !Lying(a);
+				});
+			}
 			if (!partner) {
 				return false;
 			}
-			int index = PoseById(settings.spoonPose);
+			const auto habit = HabitOf(HabitKey(partner->GetDisplayFullName()));
+			int        index = PoseById(habit.pose.empty() ? settings.spoonPose : habit.pose);
 			if (index < 0) {
 				std::vector<int> lying;
 				for (int i = 0; i < static_cast<int>(poses.size()); ++i) {
@@ -855,23 +925,22 @@ namespace Snuggle::Scene
 				}
 				index = lying.empty() ? -1 : lying[static_cast<std::size_t>(Clock::now().time_since_epoch().count() / 1000) % lying.size()];
 			}
-			if (index >= 0) {  // stay on the side they are on, rather than passing through each other
+			if (index >= 0) {  // unless a side was asked for, stay where they are rather than passing through each other
 				const auto  hips = [](RE::Actor* a) { return From(a->Get3D(false)->GetObjectByName(kCom)->world.translate); };
 				const auto  apart = hips(player) - hips(partner.get());
 				const float live = (apart.x * along->y - apart.y * along->x) / std::hypot(along->x, along->y);  // player to the right: positive
-				const float posed = poses[index].actors[1].pos.x - poses[index].actors[0].pos.x;
-				const int   other = PoseById(poses[index].id + std::string(kOther));
-				if (other >= 0 && std::abs(live) > 4 && live * posed < 0) {
-					index = other;
+				if (habit.side || std::abs(live) > 4) {
+					index = OnSide(index, habit.side ? habit.side == 1 : live > 0);
 				}
 			}
 			Begin(index, partner, Mode::kBed, [&](State& s) {
 				const auto a = LiveCom(s.people[0]).pos, b = LiveCom(s.people[1]).pos;
-				Vec3       at = Length(a - b) < 90 ? Lerp(a, b, 0.5f) : b;  // between the two, if they are side by side already
+				Vec3       at = !joining && Length(a - b) < 90 ? Lerp(a, b, 0.5f) : b;  // between the two, if they are side by side already
 				at.z = b.z - 10.5f * SizeOf(s.people[1]);
 				s.base = { AxisAngle({ 0, 0, 1 }, -std::atan2(along->x, along->y)), at, 1 };
 				s.spotKey = "bedroll";
-				s.spotName = "Your bedroll";
+				s.spotName = "Your bed";
+				s.rooted = joining;
 				s.inFurniture = player->AsActorState()->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal;
 				return true;
 			});
@@ -880,10 +949,10 @@ namespace Snuggle::Scene
 
 		/// Kaidan - Immersive Features notes what its bedroll is being used for: 1 sit, 2 lie down, 3 spoon.
 		/// Its outdoor tent goes straight to spooning without asking, so the button alone would miss that.
-		bool ImmersiveFeaturesSpooning()
+		float ImmersiveFeatures()
 		{
 			static const auto mode = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESGlobal>(0x3B01B3, "Kaidan - Immersive Features.esp");
-			return mode && mode->value == 3.0f;
+			return mode ? mode->value : 0;
 		}
 
 		std::atomic<Clock::rep> spoonUntil{ 0 };  // "spoon" was chosen; the player has until then to lie down
@@ -892,7 +961,8 @@ namespace Snuggle::Scene
 		void Watch()
 		{
 			static Clock::time_point next;
-			static bool              handled{}, chosen{};  // for this lie-down: already started once; "spoon" was the choice
+			static Clock::time_point since;            // the player lay down
+			static bool              handled{}, chosen{}, lying{};  // for this lie-down: already started once; "spoon" was the choice
 			const auto               now = Clock::now();
 			if (now < next) {
 				return;
@@ -904,15 +974,22 @@ namespace Snuggle::Scene
 				return;
 			}
 			if (!Lying(player)) {
-				handled = chosen = false;
+				handled = chosen = lying = false;
 				return;
+			}
+			if (!lying) {
+				lying = true;
+				since = now;
 			}
 			if (now.time_since_epoch().count() < spoonUntil.exchange(0)) {
 				chosen = true;
 				handled = false;
 			}
-			if (!handled && (chosen || settings.takeOverSleep || (settings.takeOverSpoon && ImmersiveFeaturesSpooning()))) {
-				handled = DoBed();  // once only, so stopping it by hand leaves the other mod's animation alone
+			const float kaidan = ImmersiveFeatures();
+			if (!handled && (chosen || settings.onLyingDown || (settings.takeOverSpoon && kaidan == 3))) {
+				// Someone already on their way gets to walk over and lie down by themselves.
+				const bool invite = settings.onLyingDown && settings.joinMe && !chosen && now - since > (kaidan == 0 ? 4s : 15s);
+				handled = DoBed(invite);  // once only, so stopping it by hand leaves the other mod's animation alone
 			}
 		}
 
@@ -1125,14 +1202,14 @@ namespace Snuggle::Scene
 					} else if (Lying(RE::PlayerCharacter::GetSingleton())) {
 						Later([] {
 							Lock l(lock);
-							if (!st.active && !DoBed()) {
-								Say("No snuggle partner is lying down next to you.");
+							if (!st.active && !DoBed(true)) {
+								Say("No snuggle partner close enough to join you.");
 							}
 						});
 					} else if (PartnerIsSitting()) {
 						AskForRoom();
 					} else {
-						Start(std::max(0, PoseById("bed_cuddle")), std::nullopt, Spot::kAuto);
+						Start(-1, std::nullopt, Spot::kAuto);
 					}
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -1205,7 +1282,13 @@ namespace Snuggle::Scene
 				settings.takeOverSpoon = j.value("takeOverSpoon", settings.takeOverSpoon);
 				settings.spoonWord = j.value("spoonWord", settings.spoonWord);
 				settings.spoonPose = j.value("spoonPose", settings.spoonPose);
-				settings.takeOverSleep = j.value("takeOverSleep", settings.takeOverSleep);
+				settings.onLyingDown = j.value("onLyingDown", settings.onLyingDown);
+				settings.joinMe = j.value("joinMe", settings.joinMe);
+				const auto people = j.value("habits", nlohmann::json::object());
+				for (const auto& [k, h] : people.items()) {
+					const auto& at = h.at("shift");
+					habits[k] = { h.value("animation", ""), std::clamp(h.value("side", 0), 0, 2), { at.at(0), at.at(1), at.at(2) }, h.value("turn", 0.0f) };
+				}
 				const auto spots = j.value("spots", nlohmann::json::object());
 				for (const auto& [k, v] : spots.items()) {
 					placements[k] = { { v.at(0), v.at(1), v.at(2) }, v.at(3) };
@@ -1236,24 +1319,86 @@ namespace Snuggle::Scene
 
 	std::vector<Known> Partners()
 	{
-		Lock                 l(lock);
+		Lock               l(lock);
 		std::vector<Known> out;
+		const auto         has = [&](const std::string& key) { return std::ranges::contains(out, key, &Known::key); };
+		const auto         player = RE::PlayerCharacter::GetSingleton();
+		const auto         add = [&](RE::Actor* a) {
+            Known k{ Describe(a), a->GetFormID() };
+            k.key = HabitKey(k.name);
+            k.chosen = std::ranges::contains(chosenPartners, k.id);
+            k.always = AlwaysPartner(a);
+            k.close = a->Is3DLoaded() && player->GetDistance(a) < kReach && WhyNot(a, true).empty();
+            if (!has(k.key)) {
+                out.push_back(std::move(k));
+            }
+		};
 		for (const auto id : chosenPartners) {
-			const auto a = RE::TESForm::LookupByID<RE::Actor>(id);
-			out.push_back({ id, a ? a->GetDisplayFullName() : "Someone who is not in the game any more" });
+			if (const auto a = RE::TESForm::LookupByID<RE::Actor>(id)) {
+				add(a);
+			} else {
+				Known k;
+				k.name = "Someone no longer in the game";
+				k.id = id;
+				k.key = std::to_string(id);
+				k.chosen = true;
+				out.push_back(std::move(k));
+			}
 		}
+		for (const auto& c : FindNearby(IsPartner)) {
+			if (const auto a = c.handle.get()) {
+				add(a.get());
+			}
+		}
+		for (const auto& n : AlwaysNames()) {
+			if (!has(n)) {
+				Known k;
+				k.name = k.key = n;
+				k.always = true;
+				out.push_back(std::move(k));
+			}
+		}
+		std::ranges::sort(out, {}, &Known::name);
 		return out;
 	}
 	std::vector<Known> PossiblePartners()
 	{
-		Lock                 l(lock);
+		Lock               l(lock);
 		std::vector<Known> out;
 		for (const auto& c : FindNearby([](RE::Actor* a) { return !IsPartner(a); })) {
 			if (const auto a = c.handle.get()) {
-				out.push_back({ a->GetFormID(), c.name });
+				out.push_back({ c, a->GetFormID() });
 			}
 		}
 		return out;
+	}
+	Habit GetHabit(const std::string& key)
+	{
+		Lock l(lock);
+		return HabitOf(key);
+	}
+	void SetHabit(const std::string& key, const Habit& h)
+	{
+		Lock l(lock);
+		if (h == Habit{}) {
+			habits.erase(key);
+		} else {
+			habits[key] = h;
+		}
+	}
+	void SaveHabits()
+	{
+		Lock l(lock);
+		SaveSettings();
+	}
+	int UsualPose(const std::string& key)
+	{
+		Lock l(lock);
+		auto h = HabitOf(key);
+		if (h.pose.empty()) {
+			h.pose = settings.spoonPose;
+		}
+		return UsualPoseOf(h);
 	}
 	void SetPartner(RE::FormID id, bool on)
 	{
@@ -1300,6 +1445,11 @@ namespace Snuggle::Scene
 	{
 		Lock l(lock);
 		View v;
+		if (const auto player = RE::PlayerCharacter::GetSingleton()) {
+			v.playerFemale = IsFemale(player);
+			v.playerSize = HeightOf(player);
+		}
+		v.habitKey = st.habitKey;
 		v.active = st.active;
 		v.ending = st.ending;
 		if (st.active) {
@@ -1466,7 +1616,7 @@ namespace Snuggle::Scene
 		s->SetUniqueID('EMBR');
 		s->SetSaveCallback([](SKSE::SerializationInterface* i) {
 			Lock l(lock);
-			if (st.active && st.mode != Mode::kBed) {
+			if (st.active && st.rooted) {
 				const auto       a = st.people[st.swapped ? 1 : 0].handle.get();
 				const RE::FormID id = a ? a->GetFormID() : 0;
 				if (i->OpenRecord('ACTV', 1)) {

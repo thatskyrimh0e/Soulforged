@@ -285,6 +285,17 @@ namespace Snuggle
 		s.world = skel.World(s.local, s.com);
 	}
 
+	PoseAdjust WithHabit(const Pose& pose, PoseAdjust adjust, int partner, const Habit& habit)
+	{
+		if (pose.surface == "lying") {
+			const float side = pose.actors[partner].pos.x < pose.actors[1 - partner].pos.x ? -1.0f : 1.0f;
+			auto&       a = adjust.actors[partner];
+			a.move += Vec3{ habit.shift.x * side, habit.shift.y, habit.shift.z };
+			a.turn.z += habit.turn * side;
+		}
+		return adjust;
+	}
+
 	Solved Evaluate(const Skeleton& skel, const Pose& pose, const PoseAdjust& adjust, int actor, double time, float motionAmount,
 		float sizeScale, float pairScale)
 	{
@@ -334,6 +345,46 @@ namespace Snuggle
 			}
 		}
 		return s;
+	}
+
+	PoseAdjust WithHeights(const std::array<const Skeleton*, 2>& skel, const Pose& pose, PoseAdjust adjust, const std::array<float, 2>& size)
+	{
+		if (std::abs(size[0] - size[1]) < 0.005f) {
+			return adjust;
+		}
+		const float           mean = (size[0] + size[1]) / 2;
+		std::array<Solved, 2> even, real;
+		for (int i = 0; i < 2; ++i) {
+			even[i] = Evaluate(*skel[i], pose, {}, i, 0, 0, mean, mean);
+			real[i] = Evaluate(*skel[i], pose, {}, i, 0, 0, size[i], mean);
+		}
+		for (int i = 0; i < 2; ++i) {
+			for (const auto limb : { kLeftHand, kRightHand }) {
+				const int hand = skel[i]->Find(kLimbs[limb].end);
+				if (hand < 0) {
+					continue;
+				}
+				const auto& other = even[1 - i].world;
+				const Vec3  at = even[i].world[hand].pos, now = real[i].world[hand].pos;
+				float       closest = 18;  // from the middle of a chest to a hand lying on it
+				int         bone = -1;
+				for (std::size_t b = 1; b < other.size(); ++b) {
+					if (const float d = Length(other[b].pos - at); d < closest) {
+						closest = d;
+						bone = static_cast<int>(b);
+					}
+				}
+				if (bone >= 0) {
+					const auto& to = real[1 - i].world[bone];
+					Vec3        by = to.pos + to.rot * (other[bone].rot.Inverse() * (at - other[bone].pos)) * (size[1 - i] / mean) - now;
+					if (pose.surface != "standing" && now.z < 5) {
+						by.z = std::max(by.z, 0.0f);  // a hand on the mattress stays on it
+					}
+					adjust.actors[i].reach[limb] += by;
+				}
+			}
+		}
+		return adjust;
 	}
 
 	Pose Bake(const std::array<const Skeleton*, 2>& skel, const Pose& pose, const PoseAdjust& adjust, std::string id, std::string name)

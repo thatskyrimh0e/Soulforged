@@ -19,7 +19,8 @@ namespace Snuggle::Scene
 		bool          takeOverSpoon{ true };     // play ours when a bedroll menu's "spoon" is chosen
 		std::string   spoonWord{ "spoon" };      // what to look for on that button
 		std::string   spoonPose{ "couch_spoon" };  // which animation then plays; empty = a different one each time
-		bool          takeOverSleep{ false };    // also whenever the two of you lie down side by side
+		bool          onLyingDown{ true };       // start by itself whenever the two of you lie down, in any bed or bedroll
+		bool          joinMe{ true };            // and if they are only standing nearby, they come and lie down too
 	};
 
 	/// Where the pose sits: on a bed, a couch, or the ground.
@@ -44,12 +45,17 @@ namespace Snuggle::Scene
 	{
 		RE::ActorHandle handle;
 		std::string     name;
+		bool            female{};
+		float           size{ 1 };  // height; 1 is the game's default
 	};
 
-	struct Known
+	struct Known : Candidate
 	{
-		RE::FormID  id{};
-		std::string name;
+		RE::FormID  id{};      // 0 if they are only known by name so far
+		std::string key;       // what their habits are filed under
+		bool        chosen{};  // by the spell or the menu, in this save
+		bool        always{};  // named in the settings
+		bool        close{};   // near enough, and free, to start with
 	};
 
 	/// A copy of what the menu needs to draw, taken under the lock.
@@ -65,6 +71,9 @@ namespace Snuggle::Scene
 		PoseAdjust                         adjust;
 		Placement                          placement;
 		bool                               swapped{}, unsaved{};
+		std::string                        habitKey;
+		bool                               playerFemale{};  // these two are filled in even when nothing is active
+		float                              playerSize{ 1 };
 	};
 
 	void Install();  // hooks; call once after data is loaded
@@ -73,9 +82,13 @@ namespace Snuggle::Scene
 
 	std::vector<Pose>      Poses();
 	std::vector<Candidate> Nearby();  // partners who are close enough to start with
-	std::vector<Known>     Partners();  // chosen with the spell or the menu in this save
+	std::vector<Known>     Partners();
 	std::vector<Known>     PossiblePartners();  // others close by
 	Settings               GetSettings();
+	Habit                  GetHabit(const std::string& key);
+	void                   SetHabit(const std::string& key, const Habit& h);  // takes effect at once; SaveHabits keeps it
+	void                   SaveHabits();
+	int                    UsualPose(const std::string& key);  // index, already on that partner's side
 	void                   SetSettings(const Settings& s);
 	std::string            Status();  // last thing worth telling the player
 	View                   GetView();

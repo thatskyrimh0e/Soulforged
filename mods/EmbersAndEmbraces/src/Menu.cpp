@@ -179,18 +179,20 @@ namespace Snuggle::Menu
 			undo.push_back({ v.adjust, v.placement });
 		}
 		/// A slider that records one undo step per drag and can be set back with the button beside it.
-		bool Slider(const char* label, float& value, float low, float high, const char* format, const Scene::View& before)
+		bool Slider(const char* label, float& value, float low, float high, const char* format, const Scene::View* before)
 		{
 			ui::PushID(label);
 			float v = value;
 			ui::SetNextItemWidth(std::max(120.0f, ui::GetContentRegionAvail().x * 0.5f));
 			bool changed = ui::SliderFloat("##v", &v, low, high, format);
-			if (ui::IsItemActivated()) {
-				Remember(before);
+			if (before && ui::IsItemActivated()) {
+				Remember(*before);
 			}
 			ui::SameLine();
 			if (ui::SmallButton("0") && value != 0) {
-				Remember(before);
+				if (before) {
+					Remember(*before);
+				}
 				v = 0;
 				changed = true;
 			}
@@ -214,11 +216,19 @@ namespace Snuggle::Menu
 			}
 			if (lo.x <= hi.x) {
 				camera.focus = (lo + hi) * 0.5f;
-				camera.zoom = std::clamp(150 / (Length(hi - lo) + 20), 0.3f, 4.0f);
+				camera.zoom = std::clamp(195 / (Length(hi - lo) + 20), 0.3f, 4.0f);
 			}
 		}
 
-		void LiveView(const Scene::View& v, const std::vector<Pose>& poses)
+		/// What the view shows while nothing is running.
+		struct Preview
+		{
+			int                  pose{};
+			PoseAdjust           adjust;
+			std::array<bool, 2>  female{ false, true };
+			std::array<float, 2> size{ 1, 1 };
+		};
+		void LiveView(const Scene::View& v, const std::vector<Pose>& poses, const Preview& preview, float share = 0.62f)
 		{
 			if (!painter.Ready()) {
 				ui::TextWrapped("The live view's figure files are missing. Reinstall the mod to get them back.");
@@ -235,14 +245,15 @@ namespace Snuggle::Menu
 				if (poses.empty()) {
 					return;
 				}
-				const auto& pose = poses[std::clamp(chosenPose, 0, static_cast<int>(poses.size()) - 1)];
+				const auto& pose = poses[std::clamp(preview.pose, 0, static_cast<int>(poses.size()) - 1)];
 				const auto  time = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+				const auto  adjust = WithHeights({ &painter.Stock(), &painter.Stock() }, pose, preview.adjust, preview.size);
 				for (int i = 0; i < 2; ++i) {
 					r.skeleton[i] = painter.Stock();
-					r.world[i] = Evaluate(painter.Stock(), pose, {}, i, std::fmod(time, 3600.0), 1, 1, 1).world;
+					r.world[i] = Evaluate(painter.Stock(), pose, adjust, i, std::fmod(time, 3600.0), 1, preview.size[i], (preview.size[0] + preview.size[1]) / 2).world;
 					r.eyesClosed[i] = pose.actors[i].eyesClosed;
 				}
-				r.female = { false, true };
+				r.female = preview.female;
 				r.partner = { true, false };
 				id = pose.id;
 			}
@@ -266,12 +277,14 @@ namespace Snuggle::Menu
 			if (ui::SmallButton("Fit")) {
 				Frame(r.world);
 			}
-			ui::SameLine();
-			ui::Checkbox("Joints", &showJoints);
+			if (v.active) {
+				ui::SameLine();
+				ui::Checkbox("Joints", &showJoints);
+			}
 
 			const auto origin = ui::GetCursorScreenPos();
 			const auto room = ui::GetContentRegionAvail();
-			const float w = std::max(240.0f, room.x), h = std::clamp(room.y * 0.62f, 260.0f, 900.0f);
+			const float w = std::max(240.0f, room.x), h = std::clamp(room.y * share, 260.0f, 900.0f);
 			ui::InvisibleButton("##view", { w, h });
 			const bool  hovered = ui::IsItemHovered(), held = ui::IsItemActive(), pressed = ui::IsItemActivated();
 			const auto  mouse = ui::GetMousePos();
@@ -379,22 +392,22 @@ namespace Snuggle::Menu
 			}
 			const auto& p = Parts()[part];
 			if (part == 0) {
-				changed |= Slider("Left / right", who.move.x, -60, 60, "%.1f", v);
-				changed |= Slider("Toward feet / pillow", who.move.y, -60, 60, "%.1f", v);
-				changed |= Slider("Down / up", who.move.z, -40, 40, "%.1f", v);
-				changed |= Slider("Turn", who.turn.z, -180, 180, "%.0f deg", v);
-				changed |= Slider("Roll over", who.turn.y, -90, 90, "%.0f deg", v);
-				changed |= Slider("Tip head down / up", who.turn.x, -60, 60, "%.0f deg", v);
+				changed |= Slider("Left / right", who.move.x, -60, 60, "%.1f", &v);
+				changed |= Slider("Toward feet / pillow", who.move.y, -60, 60, "%.1f", &v);
+				changed |= Slider("Down / up", who.move.z, -40, 40, "%.1f", &v);
+				changed |= Slider("Turn", who.turn.z, -180, 180, "%.0f deg", &v);
+				changed |= Slider("Roll over", who.turn.y, -90, 90, "%.0f deg", &v);
+				changed |= Slider("Tip head down / up", who.turn.x, -60, 60, "%.0f deg", &v);
 			}
 			if (p.limb >= 0) {
 				const bool hand = p.limb < 2;
 				auto&      reach = who.reach[p.limb];
 				ui::TextDisabled(hand ? "Move the hand (the arm follows)" : "Move the foot (the leg follows)");
-				changed |= Slider("Left / right", reach.x, -40, 40, "%.1f", v);
-				changed |= Slider("Toward feet / pillow", reach.y, -40, 40, "%.1f", v);
-				changed |= Slider("Down / up", reach.z, -40, 40, "%.1f", v);
+				changed |= Slider("Left / right", reach.x, -40, 40, "%.1f", &v);
+				changed |= Slider("Toward feet / pillow", reach.y, -40, 40, "%.1f", &v);
+				changed |= Slider("Down / up", reach.z, -40, 40, "%.1f", &v);
 				if (hand) {
-					changed |= Slider("Open / close fingers", who.grip[p.limb], -30, 60, "%.0f deg", v);
+					changed |= Slider("Open / close fingers", who.grip[p.limb], -30, 60, "%.0f deg", &v);
 				}
 				ui::Separator();
 			}
@@ -402,7 +415,7 @@ namespace Snuggle::Menu
 				const auto it = who.bones.find(s.bone);
 				Vec3       d = it == who.bones.end() ? Vec3{} : it->second;
 				float      shown = Axis(d, s.axis) * s.sign;
-				if (Slider(s.label, shown, s.low, s.high, "%.0f deg", v)) {
+				if (Slider(s.label, shown, s.low, s.high, "%.0f deg", &v)) {
 					Axis(d, s.axis) = shown * s.sign;
 					if (d == Vec3{}) {
 						who.bones.erase(s.bone);
@@ -440,10 +453,10 @@ namespace Snuggle::Menu
 				bool moved = false;
 				ui::PushID("place");
 				ui::TextDisabled("%s", v.spotName.c_str());
-				moved |= Slider("Left / right", at.offset.x, -120, 120, "%.1f", v);
-				moved |= Slider("Toward feet / pillow", at.offset.y, -120, 120, "%.1f", v);
-				moved |= Slider("Down / up", at.offset.z, -60, 60, "%.1f", v);
-				moved |= Slider("Turn", at.turn, -180, 180, "%.0f deg", v);
+				moved |= Slider("Left / right", at.offset.x, -120, 120, "%.1f", &v);
+				moved |= Slider("Toward feet / pillow", at.offset.y, -120, 120, "%.1f", &v);
+				moved |= Slider("Down / up", at.offset.z, -60, 60, "%.1f", &v);
+				moved |= Slider("Turn", at.turn, -180, 180, "%.0f deg", &v);
 				if (ui::Button("Face the other way")) {
 					Remember(v);
 					at.turn += at.turn > 0 ? -180.0f : 180.0f;
@@ -555,15 +568,42 @@ namespace Snuggle::Menu
 			const auto v = Scene::GetView();
 			Controls(v, poses);
 			ui::Separator();
-			LiveView(v, poses);
+			Preview p;
+			p.pose = chosenPose;
+			p.female[1] = v.playerFemale;
+			p.size[1] = v.playerSize;
+			if (!v.active) {
+				const auto around = Scene::Nearby();
+				const auto it = chosenPartner ? std::ranges::find(around, *chosenPartner, &Scene::Candidate::handle) : around.begin();
+				if (it != around.end()) {
+					p.female[0] = it->female;
+					p.size[0] = it->size;
+				}
+			}
+			LiveView(v, poses, p);
 			if (v.active) {
 				Adjust(v);
 			}
 		}
 
+		/// There is one live view, so a page gives it up while the separate window is open.
+		bool InWindow()
+		{
+			if (!window || !window->IsOpen) {
+				return false;
+			}
+			ui::TextWrapped("The live view is open in its own window.");
+			if (ui::Button("Bring it back here")) {
+				window->IsOpen = false;
+			}
+			return true;
+		}
 		void __stdcall Page()
 		{
-			if (window && !window->IsOpen && ui::Button("Open in its own window")) {
+			if (InWindow()) {
+				return;
+			}
+			if (window && ui::Button("Open in its own window")) {
 				window->IsOpen = true;
 			}
 			Editor();
@@ -581,42 +621,152 @@ namespace Snuggle::Menu
 			}
 		}
 
-		void __stdcall PartnersPage()
+		void PartnerList(const std::vector<Scene::Known>& partners, std::string& selected)
 		{
-			ui::TextWrapped("Cast the Snuggle Partner spell while looking at someone, or choose them here. This list belongs to this save.");
-			ui::Spacing();
-			const auto partners = Scene::Partners();
-			if (partners.empty()) {
-				ui::TextDisabled("Nobody chosen yet.");
-			}
+			ui::SeparatorText("Partners");
 			for (const auto& p : partners) {
-				if (ui::Button(("Remove##" + std::to_string(p.id)).c_str())) {
-					Scene::SetPartner(p.id, false);
+				if (ui::Selectable((p.name + "##" + p.key).c_str(), p.key == selected)) {
+					selected = p.key;
 				}
-				ui::SameLine();
-				ui::TextUnformatted(p.name.c_str());
 			}
-			ui::SetNextItemWidth(320);
-			if (ui::BeginCombo("##add", "Add someone nearby...")) {
-				for (const auto& p : Scene::PossiblePartners()) {
+			if (partners.empty()) {
+				ui::TextWrapped("Nobody yet. Cast Snuggle Partner while looking at someone, or add them below.");
+			}
+			ui::Spacing();
+			ui::SetNextItemWidth(-1);
+			if (ui::BeginCombo("##add", "Add someone nearby")) {
+				const auto others = Scene::PossiblePartners();
+				for (const auto& p : others) {
 					if (ui::Selectable((p.name + "##" + std::to_string(p.id)).c_str(), false)) {
 						Scene::SetPartner(p.id, true);
 					}
 				}
+				if (others.empty()) {
+					ui::TextDisabled("Nobody else is close by");
+				}
 				ui::EndCombo();
 			}
-			ui::Separator();
-			auto s = Scene::GetSettings();
-			char names[256]{};
-			s.partners.copy(names, sizeof(names) - 1);
-			ui::TextUnformatted("Always my partners, in every save (names, with commas between)");
-			ui::SetNextItemWidth(420);
-			bool changed = ui::InputText("##always", names, sizeof(names));
-			changed |= ui::Checkbox("Every follower is a partner", &s.anyFollower);
-			if (changed) {
-				s.partners = names;
-				Scene::SetSettings(s);
+		}
+
+		void PartnerDetails(const Scene::Known& who)
+		{
+			const auto poses = Scene::Poses();
+			const auto settings = Scene::GetSettings();
+			auto       v = Scene::GetView();
+			const bool together = v.active && v.habitKey == who.key;
+			auto       habit = Scene::GetHabit(who.key);
+			const auto before = habit;
+			static std::string unsaved;  // whose habits still have to be written to disk
+
+			ui::SeparatorText(who.name.c_str());
+			if (together) {
+				if (ui::Button("Stop")) {
+					Scene::Stop();
+				}
+			} else {
+				ui::BeginDisabled(!who.close || v.active);
+				if (ui::Button("Snuggle here")) {
+					Scene::Start(-1, who.handle, Scene::Spot::kHere);
+				}
+				ui::SameLine();
+				if (ui::Button("On the nearest bed")) {
+					Scene::Start(-1, who.handle, Scene::Spot::kAuto);
+				}
+				ui::EndDisabled();
 			}
+			ui::SameLine();
+			if (who.close) {
+				ui::TextDisabled("Nearby. Height %.2f, yours %.2f", who.size, v.playerSize);
+			} else {
+				ui::TextDisabled("Not nearby. You can still set things up.");
+			}
+
+			if (!InWindow()) {
+				v.active = v.active && together;  // somebody else's snuggle is not what this page is about
+				Preview p;
+				p.pose = Scene::UsualPose(who.key);
+				if (p.pose >= 0 && p.pose < static_cast<int>(poses.size())) {
+					p.adjust = WithHabit(poses[p.pose], {}, 0, habit);
+				}
+				p.female = { who.female, v.playerFemale };
+				p.size = { who.size, v.playerSize };
+				LiveView(v, poses, p, 0.5f);
+			}
+
+			ui::SeparatorText("When you lie down together");
+			const auto name = [&](const std::string& id) {
+				const auto it = std::ranges::find(poses, id, &Pose::id);
+				return it == poses.end() ? std::string("a different one each time") : it->name;
+			};
+			const auto usual = "As in Settings: " + name(settings.spoonPose);
+			ui::SetNextItemWidth(360);
+			if (ui::BeginCombo("Animation", habit.pose.empty() ? usual.c_str() : name(habit.pose).c_str())) {
+				if (ui::Selectable(usual.c_str(), habit.pose.empty())) {
+					habit.pose.clear();
+				}
+				for (const auto& p : poses) {
+					if (p.surface == "lying" && !p.id.ends_with("_other") && ui::Selectable((p.name + "##" + p.id).c_str(), p.id == habit.pose)) {
+						habit.pose = p.id;
+					}
+				}
+				ui::EndCombo();
+			}
+			const char* const sides[]{ "Wherever they already are", "Left", "Right" };
+			ui::TextUnformatted("Their side of the bed, seen from its foot:");
+			for (int i = 0; i < 3; ++i) {
+				if (i) {
+					ui::SameLine();
+				}
+				if (ui::RadioButton(sides[i], habit.side == i)) {
+					habit.side = i;
+				}
+			}
+			ui::Spacing();
+			Slider("Closer / further apart", habit.shift.x, -30, 30, "%.1f", nullptr);
+			Slider("Toward feet / pillow", habit.shift.y, -40, 40, "%.1f", nullptr);
+			Slider("Down / up", habit.shift.z, -20, 20, "%.1f", nullptr);
+			Slider("Turn", habit.turn, -45, 45, "%.0f deg", nullptr);
+			if (ui::Button("Back to normal")) {
+				habit = {};
+			}
+			if (who.chosen) {
+				ui::SameLine();
+				if (ui::Button("No longer my partner")) {
+					Scene::SetPartner(who.id, false);
+				}
+			} else if (who.always) {
+				ui::SameLine();
+				ui::TextDisabled("Always a partner: see Settings");
+			}
+			if (!(habit == before)) {
+				Scene::SetHabit(who.key, habit);
+				unsaved = who.key;
+			}
+			if (!unsaved.empty() && !ui::IsAnyItemActive()) {  // once per drag, not once per frame
+				Scene::SaveHabits();
+				unsaved.clear();
+			}
+		}
+
+		void __stdcall PartnersPage()
+		{
+			static std::string selected;
+			Scene::KeepAlive();
+			const auto partners = Scene::Partners();
+			auto       it = std::ranges::find(partners, selected, &Scene::Known::key);
+			if (it == partners.end() && !partners.empty()) {
+				it = partners.begin();
+				selected = it->key;
+			}
+			ui::BeginChild("##list", { 220, 0 }, ui::ImGuiChildFlags_Border);
+			PartnerList(partners, selected);
+			ui::EndChild();
+			ui::SameLine();
+			ui::BeginChild("##details", { 0, 0 });
+			if (it != partners.end()) {
+				PartnerDetails(*it);
+			}
+			ui::EndChild();
 		}
 
 		void __stdcall SettingsPage()
@@ -659,27 +809,41 @@ namespace Snuggle::Menu
 			ui::TextUnformatted("Starts and stops a snuggle, or asks for room if they are sitting");
 
 			ui::Separator();
+			changed |= ui::Checkbox("Start by itself as soon as we lie down, in any bed or bedroll", &s.onLyingDown);
+			if (s.onLyingDown) {
+				changed |= ui::Checkbox("If my partner is only standing nearby, they join me", &s.joinMe);
+			}
 			changed |= ui::Checkbox("Use our animation when I choose \"spoon\" at a bedroll", &s.takeOverSpoon);
 			if (s.takeOverSpoon) {
-				const auto poses = Scene::Poses();
-				const auto it = std::ranges::find(poses, s.spoonPose, &Pose::id);
-				ui::SetNextItemWidth(320);
-				if (ui::BeginCombo("Which one", it == poses.end() ? "A different one each time" : it->name.c_str())) {
-					if (ui::Selectable("A different one each time", it == poses.end())) {
-						s.spoonPose.clear();
-						changed = true;
-					}
-					for (const auto& p : poses) {
-						if (p.surface == "lying" && !p.id.ends_with("_other") && ui::Selectable((p.name + "##" + p.id).c_str(), p.id == s.spoonPose)) {
-							s.spoonPose = p.id;
-							changed = true;
-						}
-					}
-					ui::EndCombo();
-				}
 				text("Word on the button", s.spoonWord);
 			}
-			changed |= ui::Checkbox("Also whenever we are both asleep side by side", &s.takeOverSleep);
+			const auto poses = Scene::Poses();
+			const auto it = std::ranges::find(poses, s.spoonPose, &Pose::id);
+			ui::SetNextItemWidth(320);
+			if (ui::BeginCombo("Animation in bed", it == poses.end() ? "A different one each time" : it->name.c_str())) {
+				if (ui::Selectable("A different one each time", it == poses.end())) {
+					s.spoonPose.clear();
+					changed = true;
+				}
+				for (const auto& p : poses) {
+					if (p.surface == "lying" && !p.id.ends_with("_other") && ui::Selectable((p.name + "##" + p.id).c_str(), p.id == s.spoonPose)) {
+						s.spoonPose = p.id;
+						changed = true;
+					}
+				}
+				ui::EndCombo();
+			}
+
+			ui::Separator();
+			ui::TextUnformatted("Always my partners, in every save (names, with commas between)");
+			char names[256]{};
+			s.partners.copy(names, sizeof(names) - 1);
+			ui::SetNextItemWidth(420);
+			if (ui::InputText("##always", names, sizeof(names))) {
+				s.partners = names;
+				changed = true;
+			}
+			changed |= ui::Checkbox("Every follower is a partner", &s.anyFollower);
 
 			ui::Separator();
 			changed |= ui::SliderFloat("Settle-in time", &s.fade, 0, 4, "%.1f s");
@@ -704,8 +868,8 @@ namespace Snuggle::Menu
 		}
 		painter.Load();
 		SKSEMenuFramework::SetSection("Embers & Embraces");
-		SKSEMenuFramework::AddSectionItem("Snuggle", Page);
 		SKSEMenuFramework::AddSectionItem("Partners", PartnersPage);
+		SKSEMenuFramework::AddSectionItem("Pose editor", Page);
 		SKSEMenuFramework::AddSectionItem("Settings", SettingsPage);
 		window = SKSEMenuFramework::AddWindow(Floating, true);
 	}

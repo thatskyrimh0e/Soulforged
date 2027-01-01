@@ -91,6 +91,20 @@ int main(int argc, char** argv)
 			}
 			for (const auto& [n, q] : p.actors[a].bones) { const auto& r = back.actors[a].bones.at(n); CHECK(std::abs(r.w * q.w + r.x * q.x + r.y * q.y + r.z * q.z) > 0.9999f && back.actors[a].bones.size() == p.actors[a].bones.size()); }
 
+			// different heights: each hand keeps its place on the other person, and equal heights change nothing
+			CHECK(WithHeights({ &skel, &skel }, p, none, { 1, 1 }) == none);
+			const auto fit = WithHeights({ &skel, &skel }, p, none, { 1.06f, 0.93f });
+			for (auto& w : Evaluate(skel, p, fit, a, 0, 0, a ? 0.93f : 1.06f, 0.995f).world) CHECK(std::isfinite(w.pos.x) && Length(w.pos) < 170);
+			for (const auto& v : fit.actors[a].reach) CHECK(Length(v) < 15);
+
+			// a partner's habit: same distance apart on either side, and only when lying down
+			Habit h; h.shift = { 5, 2, 1 }; h.turn = 10;
+			const auto w = WithHabit(p, none, 0, h).actors[0], wm = WithHabit(m, none, 0, h).actors[0];
+			if (p.surface == "lying") {
+				CHECK(w.move.x == -wm.move.x && w.turn.z == -wm.turn.z && w.move.y == 2 && w.move.z == 1);
+				CHECK(std::abs(p.actors[0].pos.x + w.move.x - p.actors[1].pos.x) > std::abs(p.actors[0].pos.x - p.actors[1].pos.x));
+			} else CHECK(w == ActorAdjust{});
+
 			const auto b0 = Blend(skel, s, s1, 0), b1 = Blend(skel, s, s1, 1);
 			CHECK(Near(b0.world.back().pos, s.world.back().pos) && Near(b1.world.back().pos, s1.world.back().pos));
 		}

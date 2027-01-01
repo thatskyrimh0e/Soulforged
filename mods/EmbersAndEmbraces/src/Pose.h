@@ -66,6 +66,18 @@ namespace Snuggle
 		bool                       operator==(const PoseAdjust&) const = default;
 	};
 
+	/// How one partner likes to lie, whichever animation plays.
+	struct Habit
+	{
+		std::string pose;     // animation id; empty = the one in the settings
+		int         side{};   // 0 where they already are, 1 left of the bed, 2 right (seen from its foot)
+		Vec3        shift;    // x away from the other person, y toward the pillow, z up; game units
+		float       turn{};   // degrees; mirrored along with the side
+		bool        operator==(const Habit&) const = default;
+	};
+	/// Adds a partner's habit to the adjustments. Only lying down: elsewhere it would push them off their seat or feet.
+	PoseAdjust WithHabit(const Pose& pose, PoseAdjust adjust, int partner, const Habit& habit);
+
 	Pose       LoadPose(const std::filesystem::path& file);  // throws std::runtime_error with a readable reason
 	void       SavePose(const std::filesystem::path& file, const Pose& pose);
 	void       SaveAdjust(const std::filesystem::path& file, const PoseAdjust& adjust);
@@ -96,6 +108,10 @@ namespace Snuggle
 	/// Poses one skeleton. `sizeScale` is the actor's height scale; `pairScale` the average of both.
 	Solved Evaluate(const Skeleton& skel, const Pose& pose, const PoseAdjust& adjust, int actor, double time, float motionAmount,
 		float sizeScale, float pairScale);
+
+	/// Poses are drawn for two people of the same height. When they are not, this moves each hand that
+	/// rests on the other person so that it still lands on the same part of them.
+	PoseAdjust WithHeights(const std::array<const Skeleton*, 2>& skel, const Pose& pose, PoseAdjust adjust, const std::array<float, 2>& size);
 
 	/// The pose with its adjustments folded in, ready to be saved as a new animation.
 	Pose Bake(const std::array<const Skeleton*, 2>& skel, const Pose& pose, const PoseAdjust& adjust, std::string id, std::string name);
