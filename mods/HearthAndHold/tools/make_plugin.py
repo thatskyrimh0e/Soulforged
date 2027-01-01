@@ -65,9 +65,9 @@ def sleep(alias):
 
 def sandbox(alias, radius, wander=1):
     values = [near(alias, radius), yes(0),                                                  # unlock on arrival
-              yes(1), yes(1), yes(0), yes(1), yes(1), yes(1), yes(1), yes(wander),          # eat, get food, sleep, talk, idles, sit, special furniture, wander
+              yes(1), yes(0), yes(1), yes(1), yes(1), yes(1), yes(wander),                  # eat, sleep, talk, idles, sit, special furniture, wander
               yes(0), yes(0), number(50)]
-    return 0x1C254, 10, 0x20, values, [0, 0xE, 1, 2, 3, 4, 5, 6, 0x1F, 7, 0x19, 0x1B, 0x1D]
+    return 0x1C254, 10, 0x20, values, [0, 0xE, 1, 3, 4, 5, 6, 0x1F, 7, 0x19, 0x1B, 0x1D]
 
 def package(name, rank, template):
     base, version, marker, values, keys = template

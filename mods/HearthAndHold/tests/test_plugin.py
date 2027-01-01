@@ -36,5 +36,10 @@ for k, v in quest:
         c = struct.unpack("<B3xfH2xIIIIi", dict(p)[b"CTDA"]); assert c == (0, rank, 73, 0x01000803, 0, 0, 0, -1)
         n = struct.unpack_from("<I", dict(p)[b"PKCU"])[0]
         assert n == len([1 for k, _ in p if k == b"ANAM"]) == len([1 for k, _ in p if k == b"UNAM"])
+# The inputs the game's own routines give these two templates, in the same order.
+USUAL = {0x1C254: [0, 14, 1, 3, 4, 5, 6, 31, 7, 25, 27, 29], 0x19717: [0, 1, 15, 13, 11, 2, 6, 8, 17, 18, 19, 20, 21, 25, 22, 26, 24]}
+for f in given:
+    p = recs[f][1]
+    assert [v[0] for k, v in p if k == b"UNAM"] == USUAL[struct.unpack("<3I", dict(p)[b"PKCU"])[1]]
 assert len(given) == len(set(given)) == slots * 5 == len([1 for r in recs.values() if r[0] == b"PACK"])
 print("plugin: all checks passed")
