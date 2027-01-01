@@ -51,6 +51,52 @@ int main()
 	CHECK(back.people.size() == 2 && back.people[0].bed == 0x1040 && back.people[0].paused && back.people[0].spot == 0);
 	CHECK((back.people[0].routine == Routine{ 6, 19, 23 }) && back.people[1].slot == 2);
 	CHECK(back.beds.size() == 1 && back.beds[0].owner == 0x1050 && back.settings == h.settings);
+	CHECK(back.today == -1 && back.people[0].job == Job::kNone);
+
+	// ---- a day's work
+	const auto skilled = [](float s) { return [=](const Resident&) { return std::optional{ s }; }; };
+	Household  w;
+	w.homes = { { 0x10, "Breezehome", {} } };
+	w.people = { { 0x30, "Kaidan", 0, 0x10 } };
+	WorkDay(w, 1, skilled(100));
+	CHECK(w.purse == 0 && !w.behind && w.accounts[0].upkeep == 0);  // nobody works: no costs either
+	w.people[0].job = Job::kSmith;
+	auto d = WorkDay(w, 2, skilled(100));
+	CHECK(d.earned == 50 && d.wages == 10 && d.upkeep == 15 && w.purse == 25 && w.store.empty() && w.people[0].days == 1);
+	w.people[0].keep = true;
+	w.people[0].days = 0;
+	d = WorkDay(w, 3, skilled(100));
+	CHECK(d.made == 3 && d.earned == 0 && w.store.size() == 3 && w.purse == 0 && !w.behind);
+	d = WorkDay(w, 4, skilled(100));
+	CHECK(!d.enough && w.behind && w.purse == 0 && d.made == 3);
+	d = WorkDay(w, 5, skilled(100));
+	CHECK(d.made == 1);  // half, and the rest carries over
+	const auto before = w.store.size();
+	d = WorkDay(w, 6, [](const Resident&) { return std::optional<float>{}; });  // travelling with you
+	CHECK(d.made == 0 && d.wages == 0 && d.upkeep == 15 && w.store.size() == before);
+	w.behind = false;
+	w.people = { { 0x30, "A", 0, 0x10 }, { 0x31, "B", 1, 0x10 }, { 0x32, "C", 2, 0x10 } };
+	w.people[0].job = Job::kFarmer;
+	w.people[1].job = Job::kTrader;
+	w.people[2].job = Job::kHousekeeper;
+	d = WorkDay(w, 7, skilled(100));
+	CHECK(d.earned == 30 * 1.2f + 45 && d.upkeep == 7 && d.wages == 30);
+	w.people[0].days = 60;
+	w.people[1].job = Job::kNone;
+	CHECK(WorkDay(w, 8, skilled(100)).earned == 45);  // practice pays
+	for (int i = 9; i < 30; ++i) {
+		WorkDay(w, i, skilled(0));
+	}
+	CHECK(w.accounts.size() == kAccounts && w.accounts.back().day == 29);
+	w.today = 29;
+	w.people[2].away = true;
+	w.settings.wage = 25;
+	const auto again = FromText(ToText(w), [](FormID i) { return i; });
+	CHECK(again.purse == w.purse && again.today == 29 && again.settings == w.settings && again.accounts.back().earned == w.accounts.back().earned);
+	CHECK(again.people[2].job == Job::kHousekeeper && again.people[2].away && again.people[0].days == w.people[0].days && again.store.size() == w.store.size());
+	const auto old = FromText(R"({"homes":[{"cell":16}],"people":[{"id":48,"slot":0,"home":16}],"beds":[]})", [](FormID i) { return i; });
+	CHECK(old.people.size() == 1 && old.purse == 0 && old.today == -1 && old.settings == Settings{});
+
 	bool threw = false;
 	try { FromText("{", [](FormID i) { return i; }); } catch (const std::exception&) { threw = true; }
 	CHECK(threw);

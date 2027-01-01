@@ -131,6 +131,112 @@ namespace Hold::Menu
 			ui::TextDisabled("%s", v.status.c_str());
 		}
 
+		void __stdcall EstatePage()
+		{
+			const auto v = Estate::GetView();
+			if (!InGame(v)) {
+				return;
+			}
+			if (v.homes.empty()) {
+				ui::TextWrapped("Claim a home first, on the Homes page.");
+				return;
+			}
+			ui::SeparatorText("The household purse");
+			ui::Text("%d gold", v.purse);
+			if (v.purse > 0) {
+				ui::SameLine();
+				if (ui::Button("Take the gold")) {
+					Estate::TakeGold();
+				}
+			}
+			for (const int amount : { 100, 500 }) {
+				if (v.carrying >= amount) {
+					ui::SameLine();
+					if (ui::Button(std::format("Put in {}", amount).c_str())) {
+						Estate::AddGold(amount);
+					}
+				}
+			}
+			if (v.behind) {
+				ui::TextWrapped("The purse could not cover yesterday's costs, so everyone is doing half their usual work. It clears once a day's costs are met.");
+			}
+
+			const auto working = std::ranges::count_if(v.people, [](const auto& p) { return p.job != Job::kNone; });
+			ui::SeparatorText("A day at your estate");
+			if (!working) {
+				ui::TextWrapped("Nobody has a job yet. Choose one for them on the Household page.");
+			} else {
+				const auto& d = v.expected;
+				const int   costs = d.wages + d.upkeep;
+				ui::Text("Earns about %d gold", d.earned);
+				ui::Text("Costs %d gold (wages %d, homes %d)", costs, d.wages, d.upkeep);
+				ui::Text("Leaves %+d gold a day", d.earned - costs);
+				for (const auto& p : v.people) {
+					if (p.job != Job::kNone) {
+						ui::BulletText("%s, %s: %s", p.name.c_str(), About(p.job).name, p.doing.c_str());
+					}
+				}
+			}
+
+			ui::SeparatorText("In the store");
+			for (const auto& s : v.store) {
+				ui::BulletText("%s (%d)", s.name.c_str(), s.count);
+			}
+			if (v.store.empty()) {
+				ui::TextDisabled("Empty. Goods come here when someone is told to keep what they make.");
+			} else if (ui::Button("Take the goods")) {
+				Estate::TakeGoods();
+			}
+
+			if (!v.accounts.empty()) {
+				ui::SeparatorText("The last few days");
+				const int newest = v.accounts.back().day;
+				for (auto it = v.accounts.rbegin(); it != v.accounts.rend(); ++it) {
+					const int ago = newest - it->day;
+					ui::Text("%s: earned %d, paid %d, made %d%s", ago ? std::format("{} {} earlier", ago, ago == 1 ? "day" : "days").c_str() : "Latest", it->earned,
+						it->wages + it->upkeep, it->made, it->enough ? "" : "  (not enough in the purse)");
+				}
+			}
+			ui::Spacing();
+			ui::TextDisabled("%s", v.status.c_str());
+		}
+
+		void JobDetails(const Estate::PersonInfo& p)
+		{
+			ui::SeparatorText("Their job");
+			ui::SetNextItemWidth(300);
+			if (ui::BeginCombo("Job", About(p.job).name)) {
+				for (int i = 0; i < static_cast<int>(Job::kJobs); ++i) {
+					const auto job = static_cast<Job>(i);
+					if (ui::Selectable(About(job).name, job == p.job) && job != p.job) {
+						Estate::SetJob(p.id, job);
+					}
+				}
+				ui::EndCombo();
+			}
+			ui::TextDisabled("%s", About(p.job).about);
+			if (!About(p.job).goods.empty()) {
+				bool keep = p.keep;
+				if (ui::Checkbox("Keep what they make instead of selling it", &keep)) {
+					Estate::SetKeep(p.id, keep);
+				}
+			}
+			if (p.job != Job::kNone) {
+				ui::Text("Days worked: %d", p.days);
+				ui::TextDisabled("They get better at it for the first 60 days. A new job starts that over.");
+			}
+			if (ui::Button(p.job == Job::kNone ? "Spends the day where I am standing" : "Works where I am standing")) {
+				Estate::SetSpotHere(p.id, true);
+			}
+			if (p.spot) {
+				ui::SameLine();
+				if (ui::Button(p.job == Job::kNone ? "Spends the day anywhere" : "Works anywhere at home")) {
+					Estate::SetSpotHere(p.id, false);
+				}
+			}
+			ui::TextDisabled("This can be outside too, such as a field or a mine. Close to home is best, because they walk there.");
+		}
+
 		void PersonDetails(const Estate::View& v, const Estate::PersonInfo& p)
 		{
 			ui::SeparatorText(p.name.c_str());
@@ -169,20 +275,10 @@ namespace Hold::Menu
 					ui::EndCombo();
 				}
 				ui::TextDisabled("To share a bed with you, give them the one you sleep in.");
-				if (ui::Button("Spends the day where I am standing")) {
-					Estate::SetSpotHere(p.id, true);
-				}
 			} else {
 				ui::TextDisabled("%s", p.bed ? "They have a bed. Go there to change it." : "They choose a free bed the next time you are there.");
 			}
-			if (p.spot) {
-				if (here) {
-					ui::SameLine();
-				}
-				if (ui::Button("Spends the day anywhere")) {
-					Estate::SetSpotHere(p.id, false);
-				}
-			}
+			JobDetails(p);
 
 			ui::SeparatorText("Their day");
 			static FormID  editing = 0;
@@ -274,6 +370,37 @@ namespace Hold::Menu
 			ui::TextDisabled("Shopkeepers and quest characters stop doing their own job while they live with you.");
 			changed |= ui::Checkbox("Let me claim houses that belong to someone else", &s.anyHouse);
 			changed |= ui::Checkbox("Show messages on screen", &s.messages);
+			ui::SeparatorText("Work and gold");
+			changed |= ui::Checkbox("Hand me the gold and goods when I come home", &s.collect);
+			ui::TextDisabled("%d gold stays in the purse for wages.", kReserve);
+			// Kept here while a slider is being dragged, and saved when it is let go.
+			static Settings money;
+			static bool     held = false;
+			if (!held) {
+				money = s;
+			}
+			held = false;
+			bool       done = false;
+			const auto after = [&] {
+				held |= ui::IsItemActive();
+				done |= ui::IsItemDeactivatedAfterEdit();
+			};
+			ui::SetNextItemWidth(300);
+			ui::SliderInt("Wages for each worker, a day", &money.wage, 0, 100);
+			after();
+			ui::SetNextItemWidth(300);
+			ui::SliderInt("Upkeep for each home, a day", &money.upkeep, 0, 200);
+			after();
+			ui::SetNextItemWidth(300);
+			ui::SliderFloat("How much everyone earns and makes", &money.output, 0, 3, "%.1f times");
+			after();
+			ui::TextDisabled("Homes only cost upkeep once somebody has a job.");
+			if (done) {
+				s.wage = std::max(0, money.wage);
+				s.upkeep = std::max(0, money.upkeep);
+				s.output = std::max(0.0f, money.output);
+				changed = held = true;
+			}
 			if (changed) {
 				Estate::SetSettings(s);
 			}
@@ -291,6 +418,7 @@ namespace Hold::Menu
 		SKSEMenuFramework::SetSection("Hearth & Hold");
 		SKSEMenuFramework::AddSectionItem("Homes", HomesPage);
 		SKSEMenuFramework::AddSectionItem("Household", PeoplePage);
+		SKSEMenuFramework::AddSectionItem("Estate", EstatePage);
 		SKSEMenuFramework::AddSectionItem("Settings", SettingsPage);
 	}
 }

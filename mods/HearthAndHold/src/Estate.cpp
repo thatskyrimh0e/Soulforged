@@ -330,6 +330,128 @@ namespace Hold::Estate
 			}
 		}
 
+		// ---- work --------------------------------------------------------------
+		/// How good they are at their job, or nothing if they are not working.
+		std::optional<float> SkillOf(const Resident& p)
+		{
+			const auto a = Find<RE::Actor>(p.id);
+			if (!a || a->IsDead() || p.paused || a->IsPlayerTeammate()) {
+				return std::nullopt;
+			}
+			const auto skill = [&](RE::ActorValue v) { return a->AsActorValueOwner()->GetBaseActorValue(v); };
+			switch (About(p.job).skill) {
+			case Skill::kArchery:
+				return skill(RE::ActorValue::kArchery);
+			case Skill::kSmithing:
+				return skill(RE::ActorValue::kSmithing);
+			case Skill::kAlchemy:
+				return skill(RE::ActorValue::kAlchemy);
+			case Skill::kEnchanting:
+				return skill(RE::ActorValue::kEnchanting);
+			case Skill::kSpeech:
+				return skill(RE::ActorValue::kSpeech);
+			default:
+				return 50.0f;
+			}
+		}
+
+		/// Where that job is done in this home, if it has such a place.
+		RE::TESObjectREFR* Workplace(RE::TESObjectCELL* cell, Job job)
+		{
+			using Bench = RE::TESFurniture::WorkBenchData::BenchType;
+			const auto keyword = [](const RE::TESFurniture* f, FormID id) {
+				const auto k = Find<RE::BGSKeyword>(id);
+				return k && f->HasKeyword(k);
+			};
+			RE::TESObjectREFR* found = nullptr;
+			bool               forge = false;
+			EachObject(cell, [&](RE::TESObjectREFR* r) {
+				const auto f = r->GetBaseObject()->As<RE::TESFurniture>();
+				if (!f) {
+					return;
+				}
+				const auto bench = f->workBenchData.benchType.get();
+				bool       fits = false;
+				switch (job) {
+				case Job::kSmith:
+					if (keyword(f, 0x88105)) {  // a forge comes before the other smithing benches
+						fits = !forge;
+						forge = true;
+					} else {
+						fits = !found && (bench == Bench::kSmithingWeapon || bench == Bench::kSmithingArmor);
+					}
+					break;
+				case Job::kAlchemist:
+					fits = !found && (bench == Bench::kAlchemy || bench == Bench::kAlchemyExperiment);
+					break;
+				case Job::kEnchanter:
+					fits = !found && (bench == Bench::kEnchanting || bench == Bench::kEnchantingExperiment);
+					break;
+				case Job::kCook:
+					fits = !found && keyword(f, 0xA5CB3);
+					break;
+				default:
+					break;
+				}
+				if (fits) {
+					found = r;
+				}
+			});
+			return found;
+		}
+
+		RE::TESBoundObject* Gold() { return Find<RE::TESBoundObject>(0xF); }
+		void HandOver(int gold, bool goods)
+		{
+			if (gold > 0 && gold <= all.purse && Gold()) {
+				Player()->AddObjectToContainer(Gold(), nullptr, gold, nullptr);
+				all.purse -= gold;
+			} else {
+				gold = 0;
+			}
+			int things = 0;
+			if (goods) {
+				std::erase_if(all.store, [&](const Good& g) {
+					const auto item = Find<RE::TESBoundObject>(g.id);
+					if (item) {
+						Player()->AddObjectToContainer(item, nullptr, g.count, nullptr);
+						things += g.count;
+					}
+					return item != nullptr;
+				});
+			}
+			if (gold || things) {
+				Say(gold && things ? std::format("You take {} gold and {} goods.", gold, things) :
+					gold           ? std::format("You take {} gold.", gold) :
+									 std::format("You take {} goods.", things));
+			}
+		}
+
+		/// Works every day that has gone by.
+		void Work()
+		{
+			const int now = static_cast<int>(RE::Calendar::GetSingleton()->GetDaysPassed());
+			if (all.today < 0 || all.homes.empty() || now < all.today) {
+				all.today = now;
+			}
+			// Longer than a month away: the rest was spent on themselves.
+			all.today = std::max(all.today, now - 30);
+			int  days = 0, earned = 0, spent = 0, made = 0;
+			bool enough = true;
+			while (all.today < now) {
+				const auto d = WorkDay(all, ++all.today, SkillOf);
+				++days;
+				earned += d.earned;
+				spent += d.wages + d.upkeep;
+				made += d.made;
+				enough = d.enough;
+			}
+			if (earned || spent || made) {
+				Say(std::format("{}: {} gold earned, {} paid, {} goods made.{}", days == 1 ? "Yesterday's work"s : std::format("The last {} days", days), earned, spent, made,
+					enough ? "" : " The purse is empty, so work slows down."));
+			}
+		}
+
 		void TakeOut(Resident gone)
 		{
 			std::erase_if(all.people, [&](const Resident& p) { return p.id == gone.id; });
@@ -360,6 +482,9 @@ namespace Hold::Estate
 			}
 			const auto home = all.FindHome(p.home);
 			const auto cell = a->GetParentCell();
+			if (what == Doing::kSpot && p.away) {
+				return About(p.job).doing + ", away from home"s;
+			}
 			if (!home || !cell || cell->GetFormID() != home->cell) {
 				return "On the way home";
 			}
@@ -371,7 +496,7 @@ namespace Hold::Estate
 			case Doing::kFire:
 				return "By the fire";
 			case Doing::kSpot:
-				return "Busy with their day";
+				return About(p.job).doing;
 			default:
 				return "At home";
 			}
@@ -387,6 +512,11 @@ namespace Hold::Estate
 			const auto hour = RE::Calendar::GetSingleton()->GetHour();
 			if (cell) {
 				lastCell = cell->GetFormID();
+			}
+
+			Work();
+			if (here && arrived && all.settings.collect) {
+				HandOver(all.purse - kReserve, true);
 			}
 
 			std::vector<RE::TESObjectREFR*> beds;
@@ -423,7 +553,7 @@ namespace Hold::Estate
 					Fill(p, *home, a);
 					if (!p.paused && !a->IsPlayerTeammate()) {
 						what = Planned(p.routine, hour, p.bed, home->places[kTable], home->places[kHearth], p.spot);
-						if (here == home && arrived && all.settings.bringHome && a->GetParentCell() != cell && !a->Is3DLoaded()) {
+						if (here == home && arrived && all.settings.bringHome && !(what == Doing::kSpot && p.away) && a->GetParentCell() != cell && !a->Is3DLoaded()) {
 							a->MoveTo(Find(home->places[kMiddle]));
 						}
 					}
@@ -439,6 +569,17 @@ namespace Hold::Estate
 			view.cellName = cell && cell->GetName() ? cell->GetName() : "";
 			view.whyNot = here ? "This is already your home" : WhyNot(cell);
 			view.status = status;
+			view.purse = all.purse;
+			view.carrying = Gold() ? player->GetItemCount(Gold()) : 0;
+			view.accounts = all.accounts;
+			view.behind = all.behind;
+			view.store.clear();
+			for (const auto& g : all.store) {
+				const auto item = Find<RE::TESBoundObject>(g.id);
+				view.store.push_back({ item && item->GetName() && *item->GetName() ? item->GetName() : "Something from a missing mod", g.count });
+			}
+			auto tomorrow = all;
+			view.expected = WorkDay(tomorrow, 0, SkillOf);
 			view.beds.clear();
 			for (int n = 0; const auto b : beds) {
 				const std::string name = b->GetDisplayFullName();
@@ -485,6 +626,7 @@ namespace Hold::Estate
 				}
 				p->home = home->cell;
 				p->bed = p->spot = 0;
+				p->away = false;
 			} else if (const auto why = WhyNot(a); !why.empty()) {
 				Say(why + ".");
 				return;
@@ -661,14 +803,69 @@ namespace Hold::Estate
 	{
 		Later([=] {
 			const auto p = all.FindPerson(person);
-			if (!p || (on && !StandingIn(p->home))) {
+			if (!p) {
 				return;
 			}
 			if (on) {
+				const auto cell = Player()->GetParentCell();
 				MarkHere(p->spot);
-				Say(p->name + " spends the day here now.");
+				p->away = !cell || cell->GetFormID() != p->home;
+				Say(p->name + (p->job == Job::kNone ? " spends the day here now." : " works here now."));
 			} else {
 				p->spot = 0;
+				p->away = false;
+			}
+		});
+	}
+	void SetJob(FormID person, Job job)
+	{
+		Later([=] {
+			const auto p = all.FindPerson(person);
+			if (!p || p->job == job) {
+				return;
+			}
+			p->job = job;
+			p->days = p->made = 0;  // a new trade is learned from the start
+			p->progress = 0;
+			const auto cell = Player()->GetParentCell();
+			const auto place = cell && cell->GetFormID() == p->home ? Workplace(cell, job) : nullptr;
+			if (place) {
+				if (const auto old = Find(p->spot)) {
+					old->MoveTo(place);
+				} else if (const auto placed = Mark(place)) {
+					p->spot = placed->GetFormID();
+				}
+				p->away = false;
+			}
+			Say(job == Job::kNone ? p->name + " no longer has a job." :
+				std::format("{}'s job is now {}.{}", p->name, About(job).name, place ? " Workplace found." : ""));
+		});
+	}
+	void SetKeep(FormID person, bool on)
+	{
+		Later([=] {
+			if (const auto p = all.FindPerson(person)) {
+				p->keep = on;
+			}
+		});
+	}
+	void TakeGold()
+	{
+		Later([] { HandOver(all.purse, false); });
+	}
+	void TakeGoods()
+	{
+		Later([] { HandOver(0, true); });
+	}
+	void AddGold(int amount)
+	{
+		Later([=] {
+			if (const auto gold = Gold(); gold && amount > 0 && Player()->GetItemCount(gold) >= amount) {
+				Player()->RemoveItem(gold, amount, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+				all.purse += amount;
+				Say(std::format("You put {} gold in the household purse.", amount));
+			} else {
+				Say("You do not have that much gold.");
 			}
 		});
 	}

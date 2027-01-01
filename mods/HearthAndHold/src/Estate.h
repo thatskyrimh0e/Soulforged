@@ -20,6 +20,12 @@ namespace Hold::Estate
 		std::string name;
 	};
 
+	struct Stored
+	{
+		std::string name;
+		int         count{};
+	};
+
 	/// A copy of what the menu needs, taken under the lock and refreshed every couple of seconds.
 	struct View
 	{
@@ -32,6 +38,11 @@ namespace Hold::Estate
 		std::string             cellName, whyNot;  // the place you are in, and why it cannot be claimed (empty if it can)
 		std::string             status;
 		Settings                settings;
+		int                     purse{}, carrying{};  // the household's gold, and your own
+		std::vector<Stored>     store;
+		std::vector<Day>        accounts;
+		Day                     expected;  // what a day brings as things are now
+		bool                    behind{};
 	};
 
 	void Install();   // once the game's data is loaded
@@ -49,7 +60,12 @@ namespace Hold::Estate
 	void MoveIn(FormID person, FormID home);      // also moves them from one home to another
 	void MoveOut(FormID person);
 	void GiveBed(FormID person, FormID bed);
-	void SetSpotHere(FormID person, bool on);
+	void SetSpotHere(FormID person, bool on);     // anywhere, also outside their home
+	void SetJob(FormID person, Job job);
+	void SetKeep(FormID person, bool on);         // store what they make instead of selling it
+	void TakeGold();
+	void AddGold(int amount);
+	void TakeGoods();
 	void SetRoutine(FormID person, Routine r);
 	void SetPaused(FormID person, bool on);
 	void BringHome(FormID person);
