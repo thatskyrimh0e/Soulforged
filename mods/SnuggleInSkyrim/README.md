@@ -44,6 +44,7 @@ joint, and small repeating movements such as breathing.
 - `src/Pose.*`, `Figure.*`, `LiveView.h`: no game code; tested by `tests/run.sh`
 - `src/Scene.*`: everything that touches the game; `src/Menu.cpp`: the menu
 - `tools/solve_poses.py`: works out the poses from contact, joint limits and body shape
+  (`lap_sit` was finished by hand, and `fireside` is from an earlier run: solving them again changes them)
 - `tools/make_mannequins.py`: builds the figures; `tools/preview.cpp`: draws every pose
 
 GitHub Actions builds the DLL (see `.github/workflows/snuggle-in-skyrim.yml`).

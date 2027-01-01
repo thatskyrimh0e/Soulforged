@@ -358,7 +358,7 @@ POSES = {
         roles=["On their back", "Head on chest"], eyes=[0, 1],
         base=[facing((0, 0, 1), LY), facing((-1, 0, -.45), (-.3, 1, 0))], com=[(0, 0, 11), (27, -16, 12)],
         motion=breathe(0, 5.2, 0, 1.0) + breathe(1, 5.2, .1, .8) + [sway(0, "LFore", (1, 0, 0), 2.5, 3.8)]),
-    "lap_rest": dict(touch=[("Rthigh", "head", 1.2)], fn=lap_rest, upright=(1, 0), name="Head in his lap", surface="ground",
+    "lap_rest": dict(start=[(1, "LArm", (-1.1, 0, 0)), (1, "LFore", (-.5, 0, 0)), (1, "RArm", (-.9, 0, 0)), (1, "RFore", (-.7, 0, 0))], touch=[("Rthigh", "head", 1.2)], fn=lap_rest, upright=(1, 0), name="Head in his lap", surface="ground",
         note="First person sits; the second lies down with their head in the first's lap while their hair is stroked.",
         roles=["Sitting", "Resting"], eyes=[0, 1],
         base=[facing((0, 1, 0), (0, 0, 1)), facing((0, 1, 0), (-1, 0, 0))], com=[(0, 0, 11), (64, 13, 11)],
