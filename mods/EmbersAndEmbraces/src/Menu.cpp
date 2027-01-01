@@ -18,7 +18,7 @@ namespace Snuggle::Menu
 	{
 		namespace ui = ImGuiMCP;
 		namespace draw = ImGuiMCP::ImDrawListManager;
-		const std::filesystem::path kFigures{ "Data/SKSE/Plugins/SnuggleInSkyrim/figures" };
+		const std::filesystem::path kFigures{ "Data/SKSE/Plugins/EmbersAndEmbraces/figures" };
 
 		// ---- drawing the two people, away from the game's threads ---------------
 		struct Request
@@ -572,7 +572,7 @@ namespace Snuggle::Menu
 		{
 			ui::SetNextWindowSize({ 640, 900 }, ui::ImGuiCond_FirstUseEver);
 			bool open = true;
-			if (ui::Begin("Snuggle in Skyrim##window", &open)) {
+			if (ui::Begin("Embers & Embraces##window", &open)) {
 				Editor();
 			}
 			ui::End();
@@ -668,7 +668,7 @@ namespace Snuggle::Menu
 			return;
 		}
 		painter.Load();
-		SKSEMenuFramework::SetSection("Snuggle in Skyrim");
+		SKSEMenuFramework::SetSection("Embers & Embraces");
 		SKSEMenuFramework::AddSectionItem("Snuggle", Page);
 		SKSEMenuFramework::AddSectionItem("Settings", SettingsPage);
 		window = SKSEMenuFramework::AddWindow(Floating, true);

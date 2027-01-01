@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(SnuggleInSkyrim VERSION 1.0.0 LANGUAGES CXX)
+project(EmbersAndEmbraces VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,7 +10,7 @@ set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 add_subdirectory("${COMMONLIB_DIR}" CommonLibSSE EXCLUDE_FROM_ALL)
 
 add_commonlibsse_plugin(${PROJECT_NAME}
-    NAME "Snuggle in Skyrim"
+    NAME "Embers & Embraces"
     AUTHOR "thatskyrimh0e"
     USE_ADDRESS_LIBRARY
     SOURCES src/Figure.cpp src/Menu.cpp src/Pose.cpp src/Scene.cpp src/Texture.cpp src/plugin.cpp)

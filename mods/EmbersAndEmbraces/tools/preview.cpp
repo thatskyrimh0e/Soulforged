@@ -12,7 +12,7 @@ using namespace Snuggle;
 
 int main(int, char** argv)
 {
-	const std::filesystem::path root = argv[1], data = root / "data/SKSE/Plugins/SnuggleInSkyrim";
+	const std::filesystem::path root = argv[1], data = root / "data/SKSE/Plugins/EmbersAndEmbraces";
 	const auto   skel = LoadSkeleton((root / "tools/skeleton_measurements.json").string().c_str(), false);
 	const Figure fig[2]{ LoadFigure(data / "figures/male.fig"), LoadFigure(data / "figures/female.fig") };
 	constexpr int W = 720, AA = 2;

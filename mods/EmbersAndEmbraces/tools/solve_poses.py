@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline pose authoring for Snuggle in Skyrim.
+"""Offline pose authoring for Embers & Embraces.
 
 Solves each two-person pose as a least-squares problem on the real skeleton
 proportions: contact targets pull the bodies together, while joint limits,
@@ -20,7 +20,7 @@ from scipy.optimize import least_squares
 
 jax.config.update("jax_enable_x64", True)
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / "data/SKSE/Plugins/SnuggleInSkyrim/poses"
+OUT = HERE.parent / "data/SKSE/Plugins/EmbersAndEmbraces/poses"
 
 SK = json.load(open(HERE / "skeleton_measurements.json"))["bones"]
 NAMES = [b["name"] for b in SK]

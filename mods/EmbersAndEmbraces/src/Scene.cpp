@@ -12,7 +12,7 @@ namespace Snuggle::Scene
 	{
 		using Clock = std::chrono::steady_clock;
 		using Lock = std::lock_guard<std::recursive_mutex>;
-		const std::filesystem::path kDir{ "Data/SKSE/Plugins/SnuggleInSkyrim" };
+		const std::filesystem::path kDir{ "Data/SKSE/Plugins/EmbersAndEmbraces" };
 		constexpr float             kReach = 2000.0f;
 
 		// ---- conversions ------------------------------------------------------
@@ -92,7 +92,7 @@ namespace Snuggle::Scene
 		{
 			logger::info("{}", text);
 			if (hud) {
-				RE::SendHUDMessage::ShowHUDMessage(("Snuggle: " + text).c_str());
+				RE::SendHUDMessage::ShowHUDMessage(("Embers & Embraces: " + text).c_str());
 			}
 			status = std::move(text);
 		}
@@ -1327,7 +1327,7 @@ namespace Snuggle::Scene
 	void RegisterSerialization()
 	{
 		const auto s = SKSE::GetSerializationInterface();
-		s->SetUniqueID('SNUG');
+		s->SetUniqueID('EMBR');
 		s->SetSaveCallback([](SKSE::SerializationInterface* i) {
 			Lock l(lock);
 			if (st.active && st.mode != Mode::kBed) {

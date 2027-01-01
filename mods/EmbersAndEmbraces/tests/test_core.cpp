@@ -28,7 +28,7 @@ int main(int argc, char** argv)
 	}
 
 	for (const auto* sex : { "male", "female" }) {  // the figures load, and stand where the skeleton stands
-		const auto f = LoadFigure(root / "data/SKSE/Plugins/SnuggleInSkyrim/figures" / (sex + std::string(".fig")));
+		const auto f = LoadFigure(root / "data/SKSE/Plugins/EmbersAndEmbraces/figures" / (sex + std::string(".fig")));
 		const auto at = Skin(f, skel, skel.World([&] { std::vector<Xform> l; for (auto& b : skel.bones) l.push_back(b.local); return l; }(), { {}, { 0, 0, 68.9113f }, 1 }));
 		for (std::size_t i = 0; i < at.size(); ++i) CHECK(Near(at[i], f.vertices[i].pos, 0.05f));
 		Canvas c; ViewCamera cam; cam.focus = { 0, 0, 60 }; cam.pitch = 5; c.Begin(200, 300); const auto blank = c.pixels;
@@ -37,7 +37,7 @@ int main(int argc, char** argv)
 	}
 
 	int poses = 0;
-	for (auto& f : std::filesystem::directory_iterator(root / "data/SKSE/Plugins/SnuggleInSkyrim/poses")) {
+	for (auto& f : std::filesystem::directory_iterator(root / "data/SKSE/Plugins/EmbersAndEmbraces/poses")) {
 		const auto p = LoadPose(f.path()); ++poses;
 		CHECK(f.path().stem().string() == p.id);
 		for (auto& m : p.motion) CHECK(p.actors[m.actor].bones.contains(m.bone) && skel.Find(m.bone) >= 0);

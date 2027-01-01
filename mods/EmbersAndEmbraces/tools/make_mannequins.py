@@ -14,7 +14,7 @@ from scipy.spatial import cKDTree
 import fast_simplification as fs
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / "data/SKSE/Plugins/SnuggleInSkyrim/figures"
+OUT = HERE.parent / "data/SKSE/Plugins/EmbersAndEmbraces/figures"
 SK = json.load(open(HERE/"skeleton_measurements.json"))["bones"]
 BN = [b["name"] for b in SK]; BI = {n: i for i, n in enumerate(BN)}
 BR, BP = [], []

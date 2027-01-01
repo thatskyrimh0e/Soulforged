@@ -1,4 +1,4 @@
-# Snuggle in Skyrim
+# Embers & Embraces
 
 Clothed, wholesome cuddling for you and your follower (Kaidan is looked for first), with a live
 view in the menu that shows both bodies and lets you adjust them while the game runs.
@@ -24,7 +24,7 @@ Install the zip with MO2 or Vortex like any other mod.
 | **They are sitting** | Press **K** and pick *"Is there room for me?"* You settle into their lap and they keep their seat. |
 | **Anywhere else** | Press **K** to start with the follower you are looking at (or the nearest, Kaidan first), or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
 
-In the SKSE Menu Framework menu, **Snuggle** has the live view. Drag empty space to turn it, scroll
+In the SKSE Menu Framework menu, **Embers & Embraces > Snuggle** has the live view. Drag empty space to turn it, scroll
 to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring up its sliders.
 **Save** keeps your adjustments for that partner; **Save as new animation** adds a new one to the list.
 **Settings** has the key, the partner's name, and which animation *spoon* plays. If anyone ends up
@@ -43,7 +43,7 @@ Everyone involved has to be an adult, alive, out of combat and not hostile. Chil
 
 ## Animations
 
-They are JSON files in `SKSE/Plugins/SnuggleInSkyrim/poses`. Each has two people, one rotation per
+They are JSON files in `SKSE/Plugins/EmbersAndEmbraces/poses`. Each has two people, one rotation per
 joint, and small repeating movements such as breathing.
 
 ## For developers
@@ -54,7 +54,7 @@ joint, and small repeating movements such as breathing.
   (`lap_sit` was finished by hand, and `fireside` is from an earlier run: solving them again changes them)
 - `tools/make_mannequins.py`: builds the figures; `tools/preview.cpp`: draws every pose
 
-GitHub Actions builds the DLL (see `.github/workflows/snuggle-in-skyrim.yml`).
+GitHub Actions builds the DLL (see `.github/workflows/embers-and-embraces.yml`).
 
 ## Licences
 

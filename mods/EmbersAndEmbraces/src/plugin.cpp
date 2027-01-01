@@ -24,7 +24,7 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse)
 {
-	SKSE::Init(skse, { .logName = "SnuggleInSkyrim" });
+	SKSE::Init(skse, { .logName = "EmbersAndEmbraces" });
 	if (REL::Module::IsVR()) {
 		logger::error("Skyrim VR is not supported");
 		return false;
