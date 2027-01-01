@@ -196,6 +196,25 @@ namespace Snuggle::Scene
 			return false;
 		}
 
+		/// Anyone who follows the player, can be asked to, or is married to them. Followers from mods count as
+		/// soon as they travel with the player, even if they use none of the game's own follower factions.
+		bool IsFollower(RE::Actor* a)
+		{
+			if (!a || a->IsPlayerRef()) {
+				return false;
+			}
+			if (a->IsPlayerTeammate() || Contains(a->GetDisplayFullName(), settings.partnerName)) {
+				return true;
+			}
+			for (const RE::FormID id : { 0x5C84Eu, 0x5C84Du, 0xC6472u }) {  // current follower, potential follower, player's spouse
+				if (const auto f = RE::TESForm::LookupByID<RE::TESFaction>(id); f && a->IsInFaction(f)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// Followers close by: the preferred one, then those travelling with the player, then the rest, nearest first.
 		std::vector<Candidate> FindNearby(bool furnitureIsFine = true)
 		{
 			std::vector<std::pair<float, Candidate>> found;
@@ -204,7 +223,7 @@ namespace Snuggle::Scene
 			if (player && lists) {
 				for (const auto& h : lists->highActorHandles) {
 					const auto a = h.get();
-					if (!a || a->IsPlayerRef() || player->GetDistance(a.get()) > kReach || !WhyNot(a.get(), furnitureIsFine).empty() || a->IsHostileToActor(player)) {
+					if (!a || !IsFollower(a.get()) || player->GetDistance(a.get()) > kReach || !WhyNot(a.get(), furnitureIsFine).empty() || a->IsHostileToActor(player)) {
 						continue;
 					}
 					float rank = player->GetDistance(a.get());
@@ -650,11 +669,36 @@ namespace Snuggle::Scene
 			if (chosen) {
 				return chosen->get();
 			}
-			if (auto a = LookedAt()) {
+			if (auto a = LookedAt(); IsFollower(a.get())) {
 				return a;
 			}
 			const auto around = FindNearby();
 			return around.empty() ? RE::ActorPtr{} : around.front().handle.get();
+		}
+
+		/// Whoever is under the crosshair, otherwise the closest follower for whom `fits` holds.
+		template <class F>
+		RE::ActorPtr ClosestPartner(float reach, F fits)
+		{
+			if (auto a = LookedAt(); IsFollower(a.get()) && fits(a.get())) {
+				return a;
+			}
+			const auto   player = RE::PlayerCharacter::GetSingleton();
+			RE::ActorPtr best;
+			for (const auto& c : FindNearby()) {
+				if (auto a = c.handle.get(); a && fits(a.get()) && player->GetDistance(a.get()) < reach) {
+					reach = player->GetDistance(a.get());
+					best = std::move(a);
+				}
+			}
+			return best;
+		}
+		RE::ActorPtr SittingPartner() { return ClosestPartner(600, Sitting); }
+		/// The follower sharing the bedroll, who need not be the preferred one.
+		RE::ActorPtr BedPartner()
+		{
+			auto a = ClosestPartner(200, [](RE::Actor*) { return true; });
+			return a ? a : AnyPartner(std::nullopt);
 		}
 
 		/// Common to every way of starting. `place` decides where once both skeletons are known.
@@ -678,7 +722,7 @@ namespace Snuggle::Scene
 				return false;
 			}
 			if (!partner || partner.get() == player) {
-				Say("No one to snuggle with nearby.");
+				Say("No follower nearby to snuggle with.");
 				return false;
 			}
 			if (const auto why = WhyNot(partner.get(), mode != Mode::kOwn); !why.empty()) {
@@ -735,8 +779,8 @@ namespace Snuggle::Scene
 		void DoSeat()
 		{
 			Lock       l(lock);
-			const auto partner = AnyPartner(std::nullopt);
-			if (!Sitting(partner.get())) {
+			const auto partner = SittingPartner();
+			if (!partner) {
 				Say("They need to be sitting down first.");
 				return;
 			}
@@ -779,7 +823,7 @@ namespace Snuggle::Scene
 				}
 				index = lying.empty() ? -1 : lying[static_cast<std::size_t>(Clock::now().time_since_epoch().count() / 1000) % lying.size()];
 			}
-			Begin(index, AnyPartner(std::nullopt), Mode::kBed, [&](State& s) {
+			Begin(index, BedPartner(), Mode::kBed, [&](State& s) {
 				const auto a = LiveCom(s.people[0]).pos, b = LiveCom(s.people[1]).pos;
 				Vec3       at = Length(a - b) < 90 ? Lerp(a, b, 0.5f) : b;  // between the two, if they are side by side already
 				at.z = b.z - 10.5f * SizeOf(s.people[1]);
@@ -815,7 +859,7 @@ namespace Snuggle::Scene
 				const auto lying = [](RE::Actor* a) { return a->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping; };
 				const auto player = RE::PlayerCharacter::GetSingleton();
 				if (player->Is3DLoaded() && lying(player)) {
-					const auto partner = AnyPartner(std::nullopt);
+					const auto partner = BedPartner();
 					if (partner && lying(partner.get()) && player->GetDistance(partner.get()) < 150) {
 						DoBed();
 					}
@@ -1106,14 +1150,14 @@ namespace Snuggle::Scene
 	bool PartnerIsSitting()
 	{
 		Lock l(lock);
-		return Sitting(AnyPartner(std::nullopt).get());
+		return static_cast<bool>(SittingPartner());
 	}
 	void AskForRoom()
 	{
 		Later([] {
 			Lock       l(lock);
-			const auto partner = AnyPartner(std::nullopt);
-			if (st.active || !Sitting(partner.get())) {
+			const auto partner = SittingPartner();
+			if (st.active || !partner) {
 				return;
 			}
 			const auto text = std::format("{} is sitting down.", partner->GetDisplayFullName());

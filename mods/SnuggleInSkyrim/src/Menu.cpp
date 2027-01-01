@@ -595,7 +595,7 @@ namespace Snuggle::Menu
 				}
 			};
 			text("Preferred partner", s.partnerName);
-			ui::TextDisabled("Chosen first when nobody is under your crosshair.");
+			ui::TextDisabled("Works with every follower. This one is chosen first when you are not looking at anyone.");
 
 			static std::atomic<bool> listening{ false };
 			static std::atomic<std::uint32_t> heard{ 0 };

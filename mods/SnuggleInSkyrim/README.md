@@ -22,7 +22,7 @@ Install the zip with MO2 or Vortex like any other mod.
 | --- | --- |
 | **At a bedroll** | Click it and choose *spoon*, as you already do. Your bedroll mod stays in charge; this mod's animation plays over it until you get up. |
 | **They are sitting** | Press **K** and pick *"Is there room for me?"* You settle into their lap and they keep their seat. |
-| **Anywhere else** | Press **K** to start with whoever you are looking at, or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
+| **Anywhere else** | Press **K** to start with the follower you are looking at (or the nearest, Kaidan first), or open the menu to pick an animation, a partner and a place. Press **K** again to stop. |
 
 In the SKSE Menu Framework menu, **Snuggle** has the live view. Drag empty space to turn it, scroll
 to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring up its sliders.
@@ -34,6 +34,9 @@ The *spoon* choice is recognised by the word on the button in a normal message b
 words it differently, change the word in Settings.
 
 If something misbehaves, the log is `Documents/My Games/Skyrim Special Edition/SKSE/SnuggleInSkyrim.log`.
+
+Works with every follower: anyone travelling with you, anyone who can be recruited, and your spouse.
+Adjustments are kept separately for each of them. Other townspeople are never picked.
 
 Everyone involved has to be an adult, alive, out of combat and not hostile. Child races are refused.
 
