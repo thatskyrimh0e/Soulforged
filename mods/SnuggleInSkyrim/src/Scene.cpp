@@ -653,8 +653,8 @@ namespace Snuggle::Scene
 			if (auto a = LookedAt()) {
 				return a;
 			}
-			const auto near = FindNearby();
-			return near.empty() ? RE::ActorPtr{} : near.front().handle.get();
+			const auto around = FindNearby();
+			return around.empty() ? RE::ActorPtr{} : around.front().handle.get();
 		}
 
 		/// Common to every way of starting. `place` decides where once both skeletons are known.
@@ -1195,11 +1195,9 @@ namespace Snuggle::Scene
 			id += std::isalnum(c) && c < 128 ? static_cast<char>(std::tolower(c)) : '_';
 		}
 		const auto taken = [&](const std::string& s) { return std::ranges::any_of(poses, [&](const Pose& p) { return p.id == s; }); };
-		for (int n = 2; const auto stem = id; taken(id); ++n) {
+		const auto stem = id;
+		for (int n = 2; taken(id); ++n) {
 			id = std::format("{}_{}", stem, n);
-			if (n > 999) {
-				break;
-			}
 		}
 		try {
 			auto baked = Bake({ &st.people[0].skel, &st.people[1].skel }, poses[st.pose], st.adjust, id, name);
