@@ -27,7 +27,7 @@ Install the zip with MO2 or Vortex like any other mod.
 In the SKSE Menu Framework menu, **Embers & Embraces > Snuggle** has the live view. Drag empty space to turn it, scroll
 to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring up its sliders.
 **Save** keeps your adjustments for that partner; **Save as new animation** adds a new one to the list.
-**Settings** has the key, the partner's name, and which animation *spoon* plays. If anyone ends up
+**Settings** has the key and which animation *spoon* plays. If anyone ends up
 unable to move, use *Everyone is stuck: let us go*.
 
 Kaidan - Immersive Features is supported directly, including its outdoor tent, which goes straight to
