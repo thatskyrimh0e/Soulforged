@@ -33,6 +33,8 @@ unable to move, use *Everyone is stuck: let us go*.
 The *spoon* choice is recognised by the word on the button in a normal message box. If your mod
 words it differently, change the word in Settings.
 
+If something misbehaves, the log is `Documents/My Games/Skyrim Special Edition/SKSE/SnuggleInSkyrim.log`.
+
 Everyone involved has to be an adult, alive, out of combat and not hostile. Child races are refused.
 
 ## Animations

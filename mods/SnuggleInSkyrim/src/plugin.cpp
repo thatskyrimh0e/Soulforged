@@ -3,19 +3,6 @@
 
 namespace
 {
-	void SetupLog()
-	{
-		const auto dir = SKSE::log::log_directory();
-		if (!dir) {
-			return;
-		}
-		auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>((*dir / "SnuggleInSkyrim.log").string(), true);
-		auto log = std::make_shared<spdlog::logger>("log", std::move(sink));
-		log->set_level(spdlog::level::info);
-		log->flush_on(spdlog::level::info);
-		spdlog::set_default_logger(std::move(log));
-	}
-
 	void OnMessage(SKSE::MessagingInterface::Message* m)
 	{
 		switch (m->type) {
@@ -37,8 +24,7 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse)
 {
-	SetupLog();
-	SKSE::Init(skse, {});
+	SKSE::Init(skse, { .logName = "SnuggleInSkyrim" });
 	if (REL::Module::IsVR()) {
 		logger::error("Skyrim VR is not supported");
 		return false;
