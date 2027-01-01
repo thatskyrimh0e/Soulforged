@@ -146,7 +146,7 @@ namespace Hold::Estate
 				}
 			});
 			const auto middle = Find(home.places[kMiddle]);
-			auto       near = middle ? middle->GetPosition() : Player()->GetPosition();
+			auto       from = middle ? middle->GetPosition() : Player()->GetPosition();
 			const auto mark = [&](RE::TESObjectREFR* found, Place place) {
 				if (!found) {
 					return;
@@ -156,14 +156,14 @@ namespace Hold::Estate
 				} else if (const auto placed = Mark(found)) {
 					home.places[place] = placed->GetFormID();
 				}
-				near = found->GetPosition();
+				from = found->GetPosition();
 			};
 			const auto around = [&](RE::TESObjectREFR* t) {
 				return std::ranges::count_if(seats, [&](RE::TESObjectREFR* s) { return s->GetPosition().GetDistance(t->GetPosition()) < 220; });
 			};
 			const auto table = std::ranges::max_element(tables, {}, around);
 			mark(table != tables.end() && around(*table) ? *table : nullptr, kTable);
-			const auto hearth = std::ranges::min_element(hearths, {}, [&](RE::TESObjectREFR* h) { return h->GetPosition().GetDistance(near); });
+			const auto hearth = std::ranges::min_element(hearths, {}, [&](RE::TESObjectREFR* h) { return h->GetPosition().GetDistance(from); });
 			mark(hearth != hearths.end() ? *hearth : nullptr, kHearth);
 		}
 
