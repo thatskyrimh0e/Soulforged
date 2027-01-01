@@ -12,6 +12,7 @@ Skyrim SE and AE. No plugin slot, no Nemesis, FNIS or Pandora.
 - [SKSE64](https://skse.silverlock.org/)
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 - SKSE Menu Framework (for the menu; the key works without it)
+- The latest [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe)
 
 Install the zip with MO2 or Vortex like any other mod.
 
