@@ -54,6 +54,16 @@ jobs:
           Copy-Item -Recurse data package
           Copy-Item build/Release/SnuggleInSkyrim.dll package/SKSE/Plugins/
           Copy-Item README.md, LICENSE "package/SKSE/Plugins/SnuggleInSkyrim/"
+      - name: Check the DLL
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" | Select-Object -Last 1).FullName
+          $out = & $dumpbin /nologo /exports /dependents package/SKSE/Plugins/SnuggleInSkyrim.dll
+          $out
+          foreach ($name in "SKSEPlugin_Load", "SKSEPlugin_Version") {
+            if (-not ($out | Select-String -SimpleMatch $name)) { throw "$name is not exported" }
+          }
+          Get-ChildItem -Recurse -File package | ForEach-Object { "{0,9} {1}" -f $_.Length, (Resolve-Path -Relative $_.FullName) }
       - uses: actions/upload-artifact@v4
         with:
           name: SnuggleInSkyrim
