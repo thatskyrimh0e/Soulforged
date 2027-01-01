@@ -358,6 +358,45 @@ namespace Snuggle
 		return out;
 	}
 
+	Pose Mirror(const Pose& pose, std::string id, std::string name)
+	{
+		// Both halves of the skeleton are built as mirror images, so reflecting across x maps one onto the other.
+		const auto other = [](std::string n) {
+			for (const auto at : { n.find(" L "), n.find(" R "), n.find("[L"), n.find("[R") }) {
+				if (at != std::string::npos) {
+					n[at + 1] = n[at + 1] == 'L' ? 'R' : 'L';
+				}
+			}
+			return n;
+		};
+		const auto flip = [](const Quat& q) { return Quat{ q.w, q.x, -q.y, -q.z }; };
+		Pose       out = pose;
+		out.id = std::move(id);
+		out.name = std::move(name);
+		for (std::size_t i = 0; i < out.actors.size(); ++i) {
+			auto& a = out.actors[i];
+			a.pos.x = -a.pos.x;
+			a.rot = flip(a.rot);
+			a.bones.clear();
+			for (const auto& [n, q] : pose.actors[i].bones) {
+				// The twist helpers are the exception: their frames are turned half way round on one side.
+				constexpr Quat half{ 0, 0, 0, 1 };
+				auto           m = flip(q);
+				if (n.find("UpperarmTwist2") != std::string::npos) {  // hangs off the first twist helper
+					m = half.Inverse() * m * half;
+				} else if (n.find("Twist") != std::string::npos) {
+					m = m * half;
+				}
+				a.bones[other(n)] = m;
+			}
+		}
+		for (auto& m : out.motion) {
+			m.bone = other(m.bone);
+			m.axis = { m.axis.x, -m.axis.y, -m.axis.z };
+		}
+		return out;
+	}
+
 	Solved Blend(const Skeleton& skel, const Solved& a, const Solved& b, float t)
 	{
 		Solved r = b;

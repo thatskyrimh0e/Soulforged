@@ -100,6 +100,9 @@ namespace Snuggle
 	/// The pose with its adjustments folded in, ready to be saved as a new animation.
 	Pose Bake(const std::array<const Skeleton*, 2>& skel, const Pose& pose, const PoseAdjust& adjust, std::string id, std::string name);
 
+	/// The same pose with left and right exchanged, for when the partner lies on the other side.
+	Pose Mirror(const Pose& pose, std::string id, std::string name);
+
 	/// Blends two evaluations of the same skeleton (t = 0 gives a).
 	Solved Blend(const Skeleton& skel, const Solved& a, const Solved& b, float t);
 

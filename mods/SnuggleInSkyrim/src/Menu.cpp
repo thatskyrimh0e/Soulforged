@@ -635,7 +635,7 @@ namespace Snuggle::Menu
 						changed = true;
 					}
 					for (const auto& p : poses) {
-						if (p.surface == "lying" && ui::Selectable((p.name + "##" + p.id).c_str(), p.id == s.spoonPose)) {
+						if (p.surface == "lying" && !p.id.ends_with("_other") && ui::Selectable((p.name + "##" + p.id).c_str(), p.id == s.spoonPose)) {
 							s.spoonPose = p.id;
 							changed = true;
 						}

@@ -30,10 +30,11 @@ to zoom, and drag a hand, foot or hip to move it. Click any other joint to bring
 **Settings** has the key, the partner's name, and which animation *spoon* plays. If anyone ends up
 unable to move, use *Everyone is stuck: let us go*.
 
-The *spoon* choice is recognised by the word on the button in a normal message box. If your mod
-words it differently, change the word in Settings.
-
-If something misbehaves, the log is `Documents/My Games/Skyrim Special Edition/SKSE/SnuggleInSkyrim.log`.
+Kaidan - Immersive Features is supported directly, including its outdoor tent, which goes straight to
+spooning without asking. Other bedroll mods are recognised by the word *spoon* on a button in a normal
+message box; change the word in Settings if yours says something else. Either way the animation starts
+once both of you are lying down, and matches the side your follower is on. Press **K** in bed to go
+back to the other mod's animation, and again to return.
 
 Works with every follower: anyone travelling with you, anyone who can be recruited, and your spouse.
 Adjustments are kept separately for each of them. Other townspeople are never picked.

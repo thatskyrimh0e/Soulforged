@@ -78,6 +78,19 @@ int main(int argc, char** argv)
 			for (std::size_t i = 0; i < s1.world.size(); ++i) CHECK(Near(s1.world[i].pos, s2.world[i].pos));
 			CHECK(again.actors[a].eyesClosed == false && again.motion.size() == p.motion.size() && again.surface == p.surface);
 
+			// mirrored: every joint lands on its opposite number, reflected across x; twice is the original
+			const auto m = Mirror(p, "m", "m"), back = Mirror(m, p.id, p.name);
+			for (double t : { 0.0, 1.3 }) {
+				const auto o = Evaluate(skel, p, none, a, t, 1, 1, 1), f = Evaluate(skel, m, none, a, t, 1, 1, 1);
+				for (std::size_t i = 0; i < skel.bones.size(); ++i) {
+					auto n = skel.bones[i].name;
+					for (auto at : { n.find(" L "), n.find(" R "), n.find("[L"), n.find("[R") }) if (at != std::string::npos) n[at + 1] = n[at + 1] == 'L' ? 'R' : 'L';
+					const int k = skel.Find(n); if (k < 0) continue;
+					const auto q = o.world[i].pos, w = f.world[k].pos; CHECK(Length(Vec3{ -q.x, q.y, q.z } - w) < 0.5f);
+				}
+			}
+			for (const auto& [n, q] : p.actors[a].bones) { const auto& r = back.actors[a].bones.at(n); CHECK(std::abs(r.w * q.w + r.x * q.x + r.y * q.y + r.z * q.z) > 0.9999f && back.actors[a].bones.size() == p.actors[a].bones.size()); }
+
 			const auto b0 = Blend(skel, s, s1, 0), b1 = Blend(skel, s, s1, 1);
 			CHECK(Near(b0.world.back().pos, s.world.back().pos) && Near(b1.world.back().pos, s1.world.back().pos));
 		}

@@ -694,11 +694,30 @@ namespace Snuggle::Scene
 			return best;
 		}
 		RE::ActorPtr SittingPartner() { return ClosestPartner(600, Sitting); }
-		/// The follower sharing the bedroll, who need not be the preferred one.
+
+		/// Which way someone is lying, hips to head; nothing unless they have finished lying down.
+		std::optional<Vec3> Lying(RE::Actor* a)
+		{
+			const auto state = a && !a->IsInRagdollState() ? a->AsActorState()->GetSitSleepState() : RE::SIT_SLEEP_STATE::kIsSitting;
+			if (state != RE::SIT_SLEEP_STATE::kIsSleeping && state != RE::SIT_SLEEP_STATE::kNormal) {
+				return {};
+			}
+			const auto root = a->Get3D(false);
+			const auto hips = root ? root->GetObjectByName(kCom) : nullptr;
+			const auto head = root ? root->GetObjectByName("NPC Head [Head]") : nullptr;
+			if (!hips || !head) {
+				return {};
+			}
+			const auto along = From(head->world.translate - hips->world.translate);
+			if (std::hypot(along.x, along.y) < 25 || std::abs(along.z) > 30) {
+				return {};
+			}
+			return along;
+		}
+		/// The follower lying next to the player, who need not be the preferred one.
 		RE::ActorPtr BedPartner()
 		{
-			auto a = ClosestPartner(200, [](RE::Actor*) { return true; });
-			return a ? a : AnyPartner(std::nullopt);
+			return ClosestPartner(250, [](RE::Actor* a) { return Lying(a).has_value(); });
 		}
 
 		/// Common to every way of starting. `place` decides where once both skeletons are known.
@@ -798,36 +817,43 @@ namespace Snuggle::Scene
 			});
 		}
 
+		constexpr std::string_view kOther = "_other";  // id ending of the left-right mirrored poses
+
 		/// Lays ours over whatever lying-down animation is playing, in the same spot and direction.
-		/// False while the player is not lying down yet.
+		/// False until both are lying down: the follower often has to walk over first.
 		bool DoBed()
 		{
 			const auto player = RE::PlayerCharacter::GetSingleton();
-			const auto root = player->Get3D(false);
-			const auto hips = root ? root->GetObjectByName(kCom) : nullptr;
-			const auto head = root ? root->GetObjectByName("NPC Head [Head]") : nullptr;
-			if (!hips || !head) {
-				return false;
-			}
-			const auto along = From(head->world.translate - hips->world.translate);
-			if (std::hypot(along.x, along.y) < 25 || std::abs(along.z) > 30) {
+			const auto along = Lying(player);
+			const auto partner = along ? BedPartner() : RE::ActorPtr{};
+			if (!partner) {
 				return false;
 			}
 			int index = PoseById(settings.spoonPose);
 			if (index < 0) {
 				std::vector<int> lying;
 				for (int i = 0; i < static_cast<int>(poses.size()); ++i) {
-					if (poses[i].surface == "lying") {
+					if (poses[i].surface == "lying" && !poses[i].id.ends_with(kOther)) {
 						lying.push_back(i);
 					}
 				}
 				index = lying.empty() ? -1 : lying[static_cast<std::size_t>(Clock::now().time_since_epoch().count() / 1000) % lying.size()];
 			}
-			Begin(index, BedPartner(), Mode::kBed, [&](State& s) {
+			if (index >= 0) {  // stay on the side they are on, rather than passing through each other
+				const auto  hips = [](RE::Actor* a) { return From(a->Get3D(false)->GetObjectByName(kCom)->world.translate); };
+				const auto  apart = hips(player) - hips(partner.get());
+				const float live = (apart.x * along->y - apart.y * along->x) / std::hypot(along->x, along->y);  // player to the right: positive
+				const float posed = poses[index].actors[1].pos.x - poses[index].actors[0].pos.x;
+				const int   other = PoseById(poses[index].id + std::string(kOther));
+				if (other >= 0 && std::abs(live) > 4 && live * posed < 0) {
+					index = other;
+				}
+			}
+			Begin(index, partner, Mode::kBed, [&](State& s) {
 				const auto a = LiveCom(s.people[0]).pos, b = LiveCom(s.people[1]).pos;
 				Vec3       at = Length(a - b) < 90 ? Lerp(a, b, 0.5f) : b;  // between the two, if they are side by side already
 				at.z = b.z - 10.5f * SizeOf(s.people[1]);
-				s.base = { AxisAngle({ 0, 0, 1 }, -std::atan2(along.x, along.y)), at, 1 };
+				s.base = { AxisAngle({ 0, 0, 1 }, -std::atan2(along->x, along->y)), at, 1 };
 				s.spotKey = "bedroll";
 				s.spotName = "Your bedroll";
 				s.inFurniture = player->AsActorState()->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal;
@@ -836,34 +862,41 @@ namespace Snuggle::Scene
 			return true;
 		}
 
-		std::atomic<Clock::rep> bedUntil{ 0 };  // keep trying to start the bedroll snuggle until then
+		/// Kaidan - Immersive Features notes what its bedroll is being used for: 1 sit, 2 lie down, 3 spoon.
+		/// Its outdoor tent goes straight to spooning without asking, so the button alone would miss that.
+		bool ImmersiveFeaturesSpooning()
+		{
+			static const auto mode = RE::TESDataHandler::GetSingleton()->LookupForm<RE::TESGlobal>(0x3B01B3, "Kaidan - Immersive Features.esp");
+			return mode && mode->value == 3.0f;
+		}
 
-		/// Called every frame: starts bedroll snuggles once the player has actually lain down.
+		std::atomic<Clock::rep> spoonUntil{ 0 };  // "spoon" was chosen; the player has until then to lie down
+
+		/// Called every frame: starts bedroll snuggles once both have actually lain down.
 		void Watch()
 		{
 			static Clock::time_point next;
+			static bool              handled{}, chosen{};  // for this lie-down: already started once; "spoon" was the choice
 			const auto               now = Clock::now();
 			if (now < next) {
 				return;
 			}
 			next = now + 250ms;
-			Lock l(lock);
-			if (st.active) {
+			Lock       l(lock);
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			if (st.active || !player || !player->Is3DLoaded()) {
 				return;
 			}
-			if (now.time_since_epoch().count() < bedUntil) {
-				if (DoBed()) {
-					bedUntil = 0;
-				}
-			} else if (settings.takeOverSleep) {
-				const auto lying = [](RE::Actor* a) { return a->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping; };
-				const auto player = RE::PlayerCharacter::GetSingleton();
-				if (player->Is3DLoaded() && lying(player)) {
-					const auto partner = BedPartner();
-					if (partner && lying(partner.get()) && player->GetDistance(partner.get()) < 150) {
-						DoBed();
-					}
-				}
+			if (!Lying(player)) {
+				handled = chosen = false;
+				return;
+			}
+			if (now.time_since_epoch().count() < spoonUntil.exchange(0)) {
+				chosen = true;
+				handled = false;
+			}
+			if (!handled && (chosen || settings.takeOverSleep || (settings.takeOverSpoon && ImmersiveFeaturesSpooning()))) {
+				handled = DoBed();  // once only, so stopping it by hand leaves the other mod's animation alone
 			}
 		}
 
@@ -940,7 +973,7 @@ namespace Snuggle::Scene
 				const std::size_t i = static_cast<std::uint8_t>(button - offset);
 				if (settings.takeOverSpoon && i < buttons.size() && Contains(buttons[i], settings.spoonWord)) {
 					logger::info("\"{}\" chosen; waiting for you to lie down", buttons[i]);
-					bedUntil = (Clock::now() + 25s).time_since_epoch().count();
+					spoonUntil = (Clock::now() + 25s).time_since_epoch().count();
 				}
 			}
 
@@ -1003,6 +1036,13 @@ namespace Snuggle::Scene
 					}
 					if (st.active) {
 						Stop();
+					} else if (Lying(RE::PlayerCharacter::GetSingleton())) {
+						Later([] {
+							Lock l(lock);
+							if (!st.active && !DoBed()) {
+								Say("No follower is lying down next to you.");
+							}
+						});
 					} else if (PartnerIsSitting()) {
 						AskForRoom();
 					} else {
@@ -1023,6 +1063,7 @@ namespace Snuggle::Scene
 			CameraUpdate<T>::func = REL::Relocation<std::uintptr_t>{ table }.write_vfunc(0x3, CameraUpdate<T>::Thunk);
 		};
 		camera(std::type_identity<RE::ThirdPersonState>{}, RE::VTABLE_ThirdPersonState[0]);
+		camera(std::type_identity<RE::FirstPersonState>{}, RE::VTABLE_FirstPersonState[0]);
 		camera(std::type_identity<RE::FreeCameraState>{}, RE::VTABLE_FreeCameraState[0]);
 		camera(std::type_identity<RE::FurnitureCameraState>{}, RE::VTABLE_FurnitureCameraState[0]);
 		camera(std::type_identity<RE::AutoVanityState>{}, RE::VTABLE_AutoVanityState[0]);
@@ -1049,6 +1090,11 @@ namespace Snuggle::Scene
 				poses.push_back(std::move(p));
 			} catch (const std::exception& e) {
 				Say("Skipped an animation: "s + e.what(), false);
+			}
+		}
+		for (std::size_t i = 0, n = poses.size(); i < n; ++i) {
+			if (const auto id = poses[i].id + std::string(kOther); poses[i].surface == "lying" && PoseById(id) < 0) {
+				poses.push_back(Mirror(poses[i], id, poses[i].name + " (other side)"));
 			}
 		}
 		std::ranges::sort(poses, {}, &Pose::name);
