@@ -7,9 +7,9 @@ def image(name,arr,path,srgb,alpha=None):
 def material(d,hair):
     col,nr,al=hair(); c=image('ButtonBraid_Hair',col,d+'/ButtonBraid_Hair.png',True); n=image('ButtonBraid_Hair_n',nr,d+'/ButtonBraid_Hair_n.png',False); e=image('ButtonBraid_Mane',col,d+'/ButtonBraid_Mane.png',True,al); out=[]
     for nm in('ButtonBraid.Hair','ButtonBraid.Thread','ButtonBraid.ManeHair'):
-        m=bpy.data.materials.new(nm); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=(.55 if 'Mane' in nm else .40) if 'Hair' in nm else .8; b.inputs['Base Color'].default_value=(.035,.018,.010,1)
+        m=bpy.data.materials.new(nm); m.use_nodes=True; N=m.node_tree.nodes; L=m.node_tree.links; b=N['Principled BSDF']; b.inputs['Roughness'].default_value=(.65 if 'Mane' in nm else .46) if 'Hair' in nm else .8; b.inputs['Base Color'].default_value=(.035,.018,.010,1)
         if 'Hair' in nm:
-            t=N.new('ShaderNodeTexImage'); t.image=e if 'Mane' in nm else c; vc=N.new('ShaderNodeVertexColor'); vc.layer_name='Shade'; mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs['Factor'].default_value=1; L.new(t.outputs['Color'],mx.inputs[6]); L.new(vc.outputs['Color'],mx.inputs[7]); L.new(mx.outputs[2],b.inputs['Base Color']); 'Mane' in nm and L.new(t.outputs['Alpha'],b.inputs['Alpha']); t2=N.new('ShaderNodeTexImage'); t2.image=n; nm_=N.new('ShaderNodeNormalMap'); nm_.inputs['Strength'].default_value=.9; L.new(t2.outputs['Color'],nm_.inputs['Color']); L.new(nm_.outputs['Normal'],b.inputs['Normal'])
+            t=N.new('ShaderNodeTexImage'); t.image=e if 'Mane' in nm else c; vc=N.new('ShaderNodeVertexColor'); vc.layer_name='Shade'; mx=N.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs['Factor'].default_value=1; L.new(t.outputs['Color'],mx.inputs[6]); L.new(vc.outputs['Color'],mx.inputs[7]); L.new(mx.outputs[2],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.10 if 'Mane' in nm else .20; 'Mane' in nm and L.new(t.outputs['Alpha'],b.inputs['Alpha']); t2=N.new('ShaderNodeTexImage'); t2.image=n; nm_=N.new('ShaderNodeNormalMap'); nm_.inputs['Strength'].default_value=.9; L.new(t2.outputs['Color'],nm_.inputs['Color']); L.new(nm_.outputs['Normal'],b.inputs['Normal'])
         out.append(m)
     return out
 def add(name,g,mats,coll):

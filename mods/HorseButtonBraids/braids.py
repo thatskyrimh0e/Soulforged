@@ -46,7 +46,7 @@ def make(S,feet,seed=4):
             for j in range(NS+1):
                 J=j%NS; q=2*math.pi*J/NS; L=(lf if math.sin(q)>0 else lb); ex=math.copysign(abs(math.cos(q))**.8,math.cos(q))*(R*.80); ey=math.copysign(abs(math.sin(q))**.9,math.sin(q))*L*jag[J]
                 g,gn=S(ex,y+ey*t[1]); ring=top+un(s*math.cos(q)+t*math.sin(q))*nk; e=u**.85; hug=(1-u)**1.5   # drawn flat along the crest, then sweeps up into the knot
-                f=p+(g-p)*(1-e); gg,nn=S(f[0]*0+ex*(1-e),y+ey*t[1]*(1-e)); on=gg+nn*(.05+.34*math.sin(math.pi*min(1,u*1.15))*R/2); w=u**2.6; q3=on*(1-w)+ring*w; q3=q3+n*.035*jit[J]*math.sin(math.pi*u)*R/2; r.append(q3); cc.append((.50+.35*u+.07*jit[J])*(1 if u<.9 else .5))
+                f=p+(g-p)*(1-e); gg,nn=S(f[0]*0+ex*(1-e),y+ey*t[1]*(1-e)); on=gg+nn*(.05+.34*math.sin(math.pi*min(1,u*1.15))*R/2); w=u**2.6; q3=on*(1-w)+ring*w; q3=q3+n*.035*jit[J]*math.sin(math.pi*u)*R/2; r.append(q3); cc.append((.34+.20*u+.05*jit[J])*(1 if u<.9 else .5))
             rows.append(r); U.append([(j/NS*3.,.02+u*.9) for j in range(NS+1)]); C.append([max(.15,x) for x in cc])
         M.grid(rows,U,C,(i,[min(1,(k/(NL-1))*1.1) for k in range(NL)]),2,flip=True)
         for z in(-.10,.06,.20):   # waxed thread

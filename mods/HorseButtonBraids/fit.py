@@ -35,12 +35,17 @@ def gap(tag):
     for o,g in made:
         e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()); c=e.to_mesh().vertices; r+=[T2.find_nearest(e.matrix_world@c[v].co)[3] for v,(i,k) in enumerate(g['w']) if k==0]
     print(tag,'mane edge to skin: most %.2f typical %.2f'%(max(r),np.median(r)))
-gap('standing'); sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.cycles.use_denoising=True; sc.cycles.device='CPU'; sc.render.threads_mode='FIXED'; sc.render.threads=10; sc.render.film_transparent=False; sc.view_settings.view_transform='Standard'; sc.render.image_settings.file_format='PNG'; sc.render.resolution_percentage=100
+gap('standing'); sc.render.engine='CYCLES'; sc.cycles.samples=10; sc.cycles.use_denoising=True; sc.cycles.device='CPU'; sc.render.threads_mode='FIXED'; sc.render.threads=10; sc.render.film_transparent=False; sc.view_settings.view_transform='Standard'; sc.render.image_settings.file_format='PNG'; sc.render.resolution_percentage=100
 for o in sc.objects:
     if o.type=='LIGHT': o.hide_render=True
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.55,.6,.66,1); l=bpy.data.lights.new('s','SUN'); l.energy=4; l.angle=.15; q=bpy.data.objects.new('s',l); q.rotation_euler=(math.radians(20),math.radians(48),0); sc.collection.objects.link(q)
 c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.clip_end=1e4; k=bpy.data.objects.new('c',c); sc.collection.objects.link(k); sc.camera=k
 def shot(n,t,off,size,res): c.ortho_scale=size; t=V(t); off=V(off); k.location=t+off; k.rotation_euler=(-off).to_track_quat('-Z','Y').to_euler(); sc.render.resolution_x,sc.render.resolution_y=res; sc.render.filepath=OUT+'/'+n+'.png'; bpy.ops.render.render(write_still=True)
-shot('neck',(0,66,140),(300,0,40),88,(1300,760)); shot('close',(0,60,148),(300,-30,80),24,(1100,650)); shot('front',(0,98,152),(150,300,140),40,(900,760))
 for n in('HorseNeck2','HorseNeck3','HorseNeck4'): bend(n,math.radians(-14))
-gap('head down'); shot('down',(0,72,128),(300,0,40),110,(1100,800))
+gap('neck bent one way'); AL='--angle' in sys.argv
+if AL: shot('bentA',(0,72,128),(300,0,40),120,(700,560))
+for n in('HorseNeck2','HorseNeck3','HorseNeck4'): bend(n,math.radians(14))
+gap('neck bent the other way')
+if AL: shot('bentB',(0,72,128),(300,0,40),120,(700,560))
+for n in('HorseNeck2','HorseNeck3','HorseNeck4'): bend(n,0)
+bpy.context.view_layer.update(); shot('neck',(0,66,140),(300,0,40),88,(1000,585)); shot('close',(0,60,148),(300,-30,80),24,(800,470))
