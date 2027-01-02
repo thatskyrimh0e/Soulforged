@@ -43,7 +43,8 @@ def go(o,e):
         f=struct.unpack_from('<I',d,o+12)[0]; assert f not in ids,hex(f); ids.add(f); seen[t]=seen.get(t,0)+1; q=o+24; end=q+n
         while q<end:
             s,l=d[q:q+4],struct.unpack_from('<H',d,q+4)[0]; 
-            if s in(b'NAME',b'TNAM',b'BTXT',b'XTEL'): uses.append(struct.unpack_from('<I',d,q+6)[0])
+            if s==b'XLKR': uses.append(struct.unpack_from('<I',d,q+10)[0])
+            if s in(b'NAME',b'BTXT',b'XTEL') or s==b'TNAM' and struct.unpack_from('<H',d,q+4)[0]==4: uses.append(struct.unpack_from('<I',d,q+6)[0])
             if s==b'VHGT': assert l==1096
             if s==b'VNML': assert l==3267
             if s==b'MODL': assert os.path.exists('out/meshes/'+d[q+6:q+5+l].decode().replace('\\','/')),'missing mesh'

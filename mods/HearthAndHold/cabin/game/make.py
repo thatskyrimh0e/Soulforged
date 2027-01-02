@@ -58,9 +58,12 @@ for cx in range(-R,R+1):
         body=land(cx,cy)+b''.join(cells.pop((cx,cy),[])); blk.setdefault((cy>>5,cx>>5),{}).setdefault((cy>>3,cx>>3),[]).append(rec(b'CELL',c,sub(b'EDID',z(nm))+sub(b'DATA',p('<H',0))+sub(b'XCLC',p('<iiI',cx,cy,0))+sub(b'LTMP',p('<I',0))+sub(b'XCLW',p('<I',0x7F7FFFFF)))+grp(c,6,grp(c,9,body)))
 assert not cells
 ex=b''.join(grp(p('<hh',*k),4,b''.join(grp(p('<hh',*s),5,b''.join(v)) for s,v in sorted(d.items()))) for k,d in sorted(blk.items()))
-pers=rec(b'CELL',pcell,sub(b'DATA',p('<H',0))+sub(b'XCLC',p('<iiI',0,0,0))+sub(b'LTMP',p('<I',0))+sub(b'XCLW',p('<I',0x7F7FFFFF)),0x400)+grp(pcell,6,grp(pcell,8,up))
+# map marker: shown on Skyrim's own map (like Fort Dawnguard), known from the start, lands you on the snow facing the door
+MAPX,MAPY,MAPZ=30720.,96256.,-11200.; arrive,mark=fid(),fid()   # a stand-in spot south of Dawnstar until the real one is picked
+mk=rec(b'REFR',arrive,sub(b'EDID',z('HHCabinArrive'))+sub(b'NAME',p('<I',0x34))+sub(b'DATA',p('<6f',OX,OY-14.5*U,-GZ+4,0,0,0)),0x400)+rec(b'REFR',mark,sub(b'EDID',z('HHCabinMapMarker'))+sub(b'NAME',p('<I',0x10))+sub(b'XMRK',b'')+sub(b'FNAM',bytes([3]))+sub(b'FULL',z('Hearth & Hold'))+sub(b'TNAM',p('<H',2))+sub(b'XLKR',p('<II',0,arrive))+sub(b'DATA',p('<6f',OX,OY,0,0,0,0)),0x400)
+pers=rec(b'CELL',pcell,sub(b'DATA',p('<H',0))+sub(b'XCLC',p('<iiI',0,0,0))+sub(b'LTMP',p('<I',0))+sub(b'XCLW',p('<I',0x7F7FFFFF)),0x400)+grp(pcell,6,grp(pcell,8,up+mk))
 e=(R+1)*4096.; lo=-R*4096.
-w=rec(b'WRLD',world,sub(b'EDID',z('HearthHoldWorld'))+sub(b'FULL',z('Hearth & Hold'))+sub(b'WNAM',p('<I',0x3C))+sub(b'PNAM',p('<H',0x10))+sub(b'NAM2',p('<I',0x18))+sub(b'NAM3',p('<I',0x18))+sub(b'NAM4',p('<f',-14000))+sub(b'DNAM',p('<ff',-2048,-14000))+sub(b'MNAM',p('<ii4h3f',0,0,-R,R,R,-R,50000,80000,50))+sub(b'ONAM',p('<4f',1,0,0,0))+sub(b'NAMA',p('<f',1))+sub(b'DATA',bytes([1]))+sub(b'NAM0',p('<ff',lo,lo))+sub(b'NAM9',p('<ff',e,e)))
+w=rec(b'WRLD',world,sub(b'EDID',z('HearthHoldWorld'))+sub(b'FULL',z('Hearth & Hold'))+sub(b'WNAM',p('<I',0x3C))+sub(b'PNAM',p('<H',0x14))+sub(b'NAM2',p('<I',0x18))+sub(b'NAM3',p('<I',0x18))+sub(b'NAM4',p('<f',-14000))+sub(b'DNAM',p('<ff',-2048,-14000))+sub(b'ONAM',p('<4f',1,MAPX-OX,MAPY-OY,MAPZ))+sub(b'NAMA',p('<f',1))+sub(b'DATA',bytes([1]))+sub(b'NAM0',p('<ff',lo,lo))+sub(b'NAM9',p('<ff',e,e)))
 top+=grp(b'WRLD',0,w+grp(world,1,pers+ex))
 hd=sub(b'HEDR',p('<fiI',1.7,cnt,nid[0]))+sub(b'CNAM',z('Nyx'))+sub(b'SNAM',z('Hearth & Hold: test build of the cabin and hideout.'))+sub(b'MAST',z('Skyrim.esm'))+sub(b'DATA',bytes(8))
 open('out/HearthHoldCabin.esp','wb').write(b'TES4'+p('<IIIIHH',len(hd),0,0,0,44,0)+hd+top); print('plugin',len(top)//1024,'KB',cnt,'records, next id %X'%nid[0])
