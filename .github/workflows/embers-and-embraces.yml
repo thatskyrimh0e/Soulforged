@@ -1,0 +1,80 @@
+name: Embers & Embraces
+
+on:
+  push:
+    paths: [ "mods/EmbersAndEmbraces/**", ".github/workflows/embers-and-embraces.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh mods/EmbersAndEmbraces/tests/run.sh
+
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: mods/EmbersAndEmbraces
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: alandtse/CommonLibVR
+          ref: v22.8.0
+          path: commonlib
+          submodules: recursive
+      - name: Move CommonLib out of the repository
+        run: Move-Item ../../commonlib $env:RUNNER_TEMP/commonlib
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('mods/EmbersAndEmbraces/vcpkg.json') }}
+      - name: Configure
+        run: |
+          git -C $env:VCPKG_INSTALLATION_ROOT fetch --quiet origin 00c5775211f45cd08b37fce0484b4cb940e422ab
+          cmake -S . -B build -A x64 `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DCOMMONLIB_PREBUILT_MULTICONFIG=ON -DVCPKG_TARGET_TRIPLET=x64-windows-static-md -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL `
+            "-DCOMMONLIB_DIR=$env:RUNNER_TEMP/commonlib"
+      - uses: actions/cache/save@v4
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('mods/EmbersAndEmbraces/vcpkg.json') }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Package
+        run: |
+          Copy-Item -Recurse data package
+          Copy-Item build/Release/EmbersAndEmbraces.dll package/SKSE/Plugins/
+          Copy-Item README.md, LICENSE "package/SKSE/Plugins/EmbersAndEmbraces/"
+          Copy-Item -Recurse package personal
+          '{ "partners": "Kaidan, Val Serano" }' | Set-Content personal/SKSE/Plugins/EmbersAndEmbraces/defaults.json
+      - name: Check the DLL
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
+          $dumpbin = (Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" | Select-Object -Last 1).FullName
+          $out = & $dumpbin /nologo /exports /dependents package/SKSE/Plugins/EmbersAndEmbraces.dll
+          $out
+          foreach ($name in "SKSEPlugin_Load", "SKSEPlugin_Version") {
+            if (-not ($out | Select-String -SimpleMatch $name)) { throw "$name is not exported" }
+          }
+          & $dumpbin /nologo /imports:MSVCP140.dll package/SKSE/Plugins/EmbersAndEmbraces.dll
+          Get-ChildItem -Recurse -File package | ForEach-Object { "{0,9} {1}" -f $_.Length, (Resolve-Path -Relative $_.FullName) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmbersAndEmbraces
+          path: mods/EmbersAndEmbraces/package
+          if-no-files-found: error
+      # The same, with partners already set.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EmbersAndEmbraces-Kaidan-and-Val
+          path: mods/EmbersAndEmbraces/personal
+          if-no-files-found: error
