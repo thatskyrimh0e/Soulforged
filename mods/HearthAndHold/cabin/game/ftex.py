@@ -33,10 +33,33 @@ def water():
 def steam():   # soft wisps, drawn out upwards
     a=noise(311,5,2.2,1.3); b=noise(312,14,6,.9); w=warp(a,b*16,b*22); al=S(-1.3,2.6,w+.22*b)**1.5; c=np.full((N,N,3),.93); dds('steam',np.concatenate([c,al[...,None]],-1)); np.save('prev_steam',(np.repeat(al[...,None],3,2)*255).astype(np.uint8)); return 'steam'
 J=[(stump,()),(tex.simple,('wax',(.62,.54,.40),(.82,.75,.60),321,5,.6,.25)),(weave,('silvercloth',(.34,.35,.38),(.74,.75,.79),281,80)),(tex.simple,('silver',(.24,.25,.27),(.60,.61,.63),271,7,.5,.85)),(weave,('linen',(.42,.35,.265),(.72,.64,.52),201)),(weave,('woolblue',(.018,.034,.062),(.060,.098,.155),211,64)),(weave,('woolrust',(.10,.026,.014),(.25,.075,.036),221,64)),(knit,('knit',(.30,.24,.175),(.74,.66,.54),231)),(bark,('bark',)),(furt,('furcream',(.52,.44,.34),(.90,.84,.74),241)),(furt,('furbrown',(.045,.022,.012),(.26,.145,.075),251)),(furt,('furgrey',(.07,.066,.064),(.40,.385,.37),261))]
-def go(i): return J[i][0](*J[i][1]) if i<len(J) else (water,steam)[i-len(J)]()
+def sprigs(name,stem,leaf1,leaf2,lav,seed):   # four dried sprigs hanging from their stems (stems at the bottom of the picture)
+    g=np.random.default_rng(seed); A=np.zeros((N,N)); C=mix(stem,leaf1,np.full((N,N),.5)); H=np.zeros((N,N)); Wd=N//4
+    def ell(cx,cy,a,b,th,col,h):
+        x0,x1=int(max(0,cx-a-2)),int(min(N,cx+a+3)); y0,y1=int(max(0,cy-a-2)),int(min(N,cy+a+3))
+        if x1<=x0 or y1<=y0: return
+        X,Y=x[y0:y1,x0:x1]-cx,y[y0:y1,x0:x1]-cy; u=X*np.cos(th)+Y*np.sin(th); v=-X*np.sin(th)+Y*np.cos(th); d=(u/a)**2+(v/b)**2*(1+.5*u/a); m=d<1; z=h+np.sqrt(np.clip(1-d,0,1))*.4-.25*(np.abs(v)<1.6)*(not lav); A[y0:y1,x0:x1][m]=1; C[y0:y1,x0:x1][m]=(np.array(col)[None,None]*(.72+.45*(1-np.abs(v)/b*.5))[...,None])[m]; H[y0:y1,x0:x1][m]=z[m]
+    for w in range(4):
+        cx=(w+.5)*Wd
+        for k in range(5):
+            x0=cx+g.normal(0,10); lean=g.uniform(-.15,.15)+(k-2)*.075; L=g.uniform(.72,.97)*N; cur=g.uniform(-30,30)
+            for t in np.linspace(0,1,150): ell(x0+lean*t*Wd*1.1+cur*t*t*.6,N-1-t*L,3.6-1.6*t,3.6-1.6*t,0,stem,.1)
+            n=46 if lav else 17
+            for i in range(n):
+                t=(.55+.45*i/n) if lav else .14+.86*(i/n)**.9; px=x0+lean*t*Wd*1.1+cur*t*t*.6; py=N-1-t*L; sd=1 if i%2 else -1; tt=g.random(); col=np.array(leaf1)*(1-tt)+np.array(leaf2)*tt
+                if lav: ell(px+sd*g.uniform(3,9),py,11,6,-1.57+sd*.7+g.normal(0,.2),col,.3)
+                else: q=g.uniform(20,40)*(1-.45*t); ell(np.clip(px+sd*q*.8,w*Wd+q+3,(w+1)*Wd-q-3),py-q*.35,q,q*.36,(-.55 if sd>0 else 3.69)+g.normal(0,.2),col,.3)
+    k=A[...,None]; avg=(C*k).sum((0,1))/k.sum(); c=enc(np.clip(C*k+avg*(1-k),0,1)); dds(name,np.concatenate([c,k],-1)); nn=normal(H,2.5); dds(name+'_n',np.concatenate([nn*.5+.5,np.full((N,N,1),.08)],-1)); return name
+def food(name,c1,c2,seed,kind):
+    a=noise(seed,5,5,1); b=noise(seed+1,45,45,.6)
+    if kind=='bread': t=np.clip(.45+.22*a+.10*b,0,1); col=mix(c1,c2,t); fl=S(.7,1.9,noise(seed+2,9,9,.8)); col=col*(1-.45*fl[...,None])+np.array((.78,.68,.52))*.45*fl[...,None]; h=b*.6+a*.5
+    else: st=noise(seed+2,40,5,.8); t=np.clip(.5+.3*st+.15*a,0,1); col=mix(c1,c2,t); dots=S(2.0,2.6,noise(seed+3,90,90,1.2)); col=col*(1-.5*dots[...,None])+np.array((.80,.62,.30))*.5*dots[...,None]; h=b*.1
+    return save(name,col,h,.9,np.full((N,N),.10 if kind=='bread' else .55))
+MORE=[(water,()),(steam,()),(sprigs,('herb_t',(.14,.11,.045),(.085,.13,.045),(.19,.21,.085),False,401)),(sprigs,('lav_t',(.17,.17,.08),(.20,.13,.30),(.34,.25,.46),True,402)),(food,('bread',(.24,.105,.035),(.50,.27,.10),411,'bread')),(food,('apple',(.28,.018,.012),(.50,.075,.030),421,'apple')),(tex.simple,('cheese',(.66,.42,.12),(.80,.56,.20),431,6,.6,.25)),(tex.simple,('clay',(.20,.085,.045),(.36,.17,.09),441,7,1.1,.18,.3)),(tex.simple,('glaze',(.055,.085,.10),(.13,.18,.20),451,5,.5,.7)),(tex.simple,('copper',(.42,.17,.085),(.72,.34,.19),461,8,.6,.85)),(tex.simple,('stew',(.13,.05,.018),(.26,.115,.04),471,14,1.6,.6))]
+def go(i): return J[i][0](*J[i][1]) if i<len(J) else MORE[i-len(J)][0](*MORE[i-len(J)][1])
 if __name__=='__main__':
-    with PP(4) as p: print(list(p.map(go,range(len(J)+2))))
+    with PP(4) as p: print(list(p.map(go,range(len(J)+len(MORE)))))
     from PIL import Image
     im=Image.new('RGB',(2000,800))
-    for i,j in enumerate(J): im.paste(Image.fromarray(np.load('prev_%s.npy'%(j[1]+('stumptop',))[0])).resize((400,400)),(i%5*400,i//5*400)); os.remove('prev_%s.npy'%(j[1]+('stumptop',))[0])
-    os.remove('prev_water.npy'); os.remove('prev_steam.npy'); im.save('ftex.png')
+    for i,j in enumerate(J): im.paste(Image.fromarray(np.load('prev_%s.npy'%(j[1]+('stumptop',))[0])).resize((400,400)),(i%5*400,i//5*400))
+    [os.remove(q_) for q_ in os.listdir('.') if q_.startswith('prev_')]; im.save('ftex.png')

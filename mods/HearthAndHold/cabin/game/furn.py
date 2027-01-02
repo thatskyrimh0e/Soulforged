@@ -241,6 +241,75 @@ for k,(y,z) in enumerate(((-.27,.515),(-.11,.515),(-.19,.645))):   # rolled towe
     m=('linen','silvercloth','linen')[k]; c=(0,y,z); P=[((.072-.0092*t)*math.cos(t*2.2),(.072-.0092*t)*math.sin(t*2.2)) for t in[i*.33 for i in range(22)]]; sheet(m,lambda u,v:(-.17+.34*u,c[1]+P[round(v*21)][0],c[2]+P[round(v*21)][1]),4,21,.006)
 for i in range(3): cush(('linen','woolblue','linen')[i],(0,.24,.465+i*.042),(.165,.14,.024),rz((0,.06,-.04)[i]),.25,.7,n=28,k=8,wr=.004)
 exec(re.search(r'def barrel\(.*?\n(?=\S)',SRC,re.S)[0]); grp('bath_bucket'); barrel((0,0,0),.17,.30,'plank',False); ball('water',(0,0,.235),(.13,.13,.004),14,4); tube('iron',[(.155*math.cos(t),0,.27+.17*math.sin(t)) for t in[math.pi*i/14 for i in range(15)]],.008); log('plank',(.05,.05,.20),(.17,.10,.50),.013,7,2,.02)
+# ---- kitchen
+def lathe(m,c,P,n=18,jag=0):   # a turned shape: P is [(radius,height)...] from the bottom outside, up, and back down inside
+    o=R(0,9); vs=[(c[0]+r*math.cos(6.2831853*j/n)*(1+jag*noise.noise(V((j,z*9,o)))),c[1]+r*math.sin(6.2831853*j/n),c[2]+z) for r,z in P for j in range(n)]; L=[0]
+    for a,b in zip(P,P[1:]): L.append(L[-1]+math.hypot(a[0]-b[0],a[1]-b[1]))
+    mr=max(r for r,_ in P); fs=[(i*n+j,i*n+(j+1)%n,i*n+n+(j+1)%n,i*n+n+j) for i in range(len(P)-1) for j in range(n)]; put(m,vs,fs,[[(j*mr*6.28/n+o,-L[i]),((j+1)*mr*6.28/n+o,-L[i]),((j+1)*mr*6.28/n+o,-L[i+1]),(j*mr*6.28/n+o,-L[i+1])] for i in range(len(P)-1) for j in range(n)],True)
+def cards(m,c,N_,l,w,spread,seed,down=True):   # bunch of sprigs tied at c, fanning out downwards
+    g=random.Random(seed); vs=[];fs=[];uv=[];nr=[];sh=[]; dn=V((0,0,-1 if down else 1))
+    for i in range(N_):
+        a=6.2831853*i/N_*2.4+g.uniform(-.3,.3); out=V((math.cos(a),math.sin(a),0)); sp=spread*(.25+.75*(i+.5)/N_); side=V((-math.sin(a),math.cos(a),0)); p=V(c)+out*.008; o=len(vs); k=g.randrange(4)/4; le=l*g.uniform(.8,1.1); f=g.random()<.5
+        for q in range(4):
+            u=q/3
+            for s_ in(-1,1): vs.append(tuple(p+side*s_*w*(.30+.70*min(1,u*1.6))*.5)); uv.append((k+(.012 if (s_<0)!=f else .238),1-u*.99-.004)); nr.append(tuple((out*1.0+side*s_*.4+V((0,0,.35))).normalized())); sh.append(.55+.5*u)
+            p=p+(dn*math.cos(sp*(1.15-.5*u))+out*math.sin(sp*(1.15-.5*u)))*le/3
+        fs+=[((o+2*q,o+2*q+1,o+2*q+3,o+2*q+2) if not down else (o+2*q+1,o+2*q,o+2*q+2,o+2*q+3)) for q in range(3)]
+    K=(GRP[0],m+'#1'); PIECES.setdefault(K,[]).append((np.array(vs,float),fs,[[uv[k] for k in x] for x in fs],True,1)); NORM.setdefault(K,[]).append((nr,sh))
+def mug(c,m='deck'): x,y,z=c; lathe(m,c,[(0,0),(.052,0),(.055,.01),(.047,.13),(.040,.13),(.042,.03),(0,.03)],14); [loop_h('iron',(x,y,z+h),.053-.006*(h>.06),.005) for h in(.022,.108)]; a=R(0,6.28); tube('iron',[(x+(.048+.036*math.sin(t))*math.cos(a),y+(.048+.036*math.sin(t))*math.sin(a),z+.065-.036*math.cos(t)) for t in[math.pi*i/8 for i in range(9)]],.006)
+def loop_h(m,c,r,w,n=16): tube(m,[(c[0]+r*math.cos(6.2831853*i/n),c[1]+r*math.sin(6.2831853*i/n),c[2]) for i in range(n+1)],w)
+plate=lambda c,m='clay',r=.115: lathe(m,c,[(0,0),(r*.6,0),(r,.018),(r*.98,.024),(r*.62,.009),(0,.009)],20)
+bowl=lambda c,m='clay',r=.09,h=.06: lathe(m,c,[(0,0),(r*.5,0),(r*.85,h*.5),(r,h),(r*.93,h),(r*.78,h*.5),(r*.4,.012),(0,.012)],18)
+def loaf(c,a=0,s=1):
+    M=rz(a); cush('bread',c,(.17*s,.085*s,.065*s),M,.8,.8,n=26,k=10,wr=.006,puff=.15)
+    for x in(-.08,-.02,.04,.10): tube('linen',[tuple(V(c)+M@V(((x+.022*t)*s,t*.045*s,(.0745-.016*t*t-.02*abs(x)*3*abs(x)*3)*s))) for t in(-1,-.5,0,.5,1)],.007*s)
+grp('kitchen_hearth',True); HW=.80
+for s_ in(-1,1): stones((s_*.66-.17,-.72,0),(1,0,0),(0,0,1),.34,1.32,None,.14,(.28,.34)); stones((s_*(HW+.03),-.72 if s_>0 else 0,0),(0,s_,0),(0,0,1),.72,2.95,None,.12); stones((s_*.49,-.70 if s_<0 else -.02,0),(0,-s_,0),(0,0,1),.68,1.3,None,.08); box('rock',(s_*.66,-.36,.65),(.26,.68,1.3))
+log('log',(-.98,-.70,1.42),(.98,-.70,1.42),.115,12,5); stones((-HW,-.66,1.53),(1,0,0),(0,0,1),HW*2,1.42,None,.13); box('rock',(0,-.33,2.2),(HW*2-.1,.62,1.5)); box('soot',(0,-.03,.7),(1.1,.04,1.4)); box('rock',(0,-.46,.05),(1.75,1.02,.12)); box('soot',(0,-.36,.125),(.95,.60,.04))
+for i in range(5): a=R(-.25,.25); log('logdk',(-.27+R(-.04,.04),-.52+i*.085,.20+(i%2)*.07),(.27+R(-.04,.04),-.52+i*.085+a*.2,.20+((i+1)%2)*.05),R(.040,.055),9,2)
+for i in range(26): ball('glow' if i%3==0 else 'soot',(R(-.30,.30),R(-.55,-.16),.15),(R(.018,.034),R(.018,.034),.018),6,4,.3)
+for s_ in(-1,1): tube('iron',[(s_*.26,-.66,.15),(s_*.26,-.66,.36),(s_*.26,-.64,.40)],.013); log('iron',(s_*.26,-.64,.19),(s_*.26,-.14,.19),.012,6,2,0)
+tube('iron',[(-.47,-.14,.20),(-.47,-.14,1.16),(-.44,-.17,1.20),(.06,-.40,1.20),(.08,-.41,1.17)],.016); tube('iron',[(-.47,-.14,.82),(-.20,-.27,1.19)],.011)
+for i in range(6): loop('iron',(0,-.385,1.155-i*.040),.018,.0045,10,1.25) if i%2 else tube('iron',[(0,-.385+.018*math.cos(t),1.155-i*.040+.023*math.sin(t)) for t in[6.2831853*k/10 for k in range(11)]],.0045)
+tube('iron',[(.20*math.cos(t),-.385,.74+.21*math.sin(t)) for t in[math.pi*i/16 for i in range(17)]],.010)
+lathe('soot',(0,-.385,.40),[(0,0),(.10,.008),(.19,.07),(.232,.17),(.222,.27),(.195,.325),(.215,.355),(.205,.362),(.18,.33),(.20,.27),(.20,.255)],26); lathe('stew',(0,-.385,.655),[(.205,0),(.12,.006),(0,.004)],22); [ball('copper' if i%3==0 else 'cheese' if i%3==1 else 'wax',(R(-.13,.13),-.385+R(-.13,.13),.660),(.024,.020,.012),7,4,.3) for i in range(13)]
+for a in(0,2.1,4.2): log('soot',(.13*math.cos(a),-.385+.13*math.sin(a),.44),(.17*math.cos(a),-.385+.17*math.sin(a),.345),.016,6,1,0)
+log('plank',(.09,-.33,.63),(.25,-.22,1.02),.013,7,3,.02)
+for i,(x,r) in enumerate(((-.55,.085),(-.18,.115),(.20,.095),(.55,.13))):   # copper pans on the chimney breast
+    z=2.02; y=-.86; tube('iron',[(x,y+.10,z+.03),(x,y,z+.02),(x,y-.01,z+.05)],.007); box('iron',(x,y,z-.11),(.022,.008,.24)); q=z-.22-r; vs=None
+    PP_=[(0,0),(r*.86,0),(r,.055),(r*.97,.055),(r*.83,.008),(0,.008)]; n=20; M=rx(math.pi/2); k0=len(PIECES.get((GRP[0],'copper'),[])); lathe('copper',(0,0,0),PP_,n); P_=PIECES[GRP[0],'copper'][k0]; P_[0][:]=[tuple(M@V(v)+V((x,y+.0,q))) for v in P_[0]]
+grp('kitchen_table')
+for i in range(5): box('deck',(0,-.40+i*.20,.69),(2.15,.193,.065),None,1)
+for x in(-.86,.86): box('logdk',(x,0,.635),(.12,.86,.06)); [log('log',(x+s_*.0,s_*.33,0),(x,s_*.30,.61),.07,12,3) for s_ in(-1,1)]; log('log',(x,-.33,.17),(x,.33,.17),.05)
+log('log',(-.9,0,.17),(.9,0,.17),.05)
+z=.723; loaf((-.52,.08,z+.05),.35); loaf((-.40,-.14,z+.045),-.5,.85); box('logdk',(-.46,-.02,z+.008),(.56,.42,.018),rz(.1))
+ch=[6.2831853*i/24 for i in range(21)]; n=21; c_=(.10,.20); vs=[(c_[0],c_[1],z+h) for h in(0,.085)]+[(c_[0]+.14*math.cos(a),c_[1]+.14*math.sin(a),z+h) for h in(0,.085) for a in ch]; fs=[(2+j,2+j+1,2+n+j+1,2+n+j) for j in range(n-1)]+[(1,2+n+j,2+n+j+1) for j in range(n-1)]+[(0,2,2+n,1),(0,1,2+2*n-1,2+n-1)]; put('cheese',vs,fs,[[(vs[k][0]+vs[k][2],vs[k][1]+vs[k][2]) for k in f] for f in fs])
+bowl((.50,.02,z),'glaze',.16,.085)
+for i in range(7): a=i*1.05; r=.085 if i<6 else 0; p=(.50+r*math.cos(a),.02+r*math.sin(a),z+(.085 if i<6 else .135)); ball('apple',p,(.046,.046,.042),14,9,.05,.95); log('logdk',(p[0],p[1],p[2]+.035),(p[0]+.008,p[1],p[2]+.062),.003,5,1,0)
+for x,y in((-.80,-.30),(.05,-.30),(.80,-.28),(-.82,.30),(.82,.30)): plate((x,y,z)); mug((x+.17,y*.72+(.02 if y>0 else -.02),z))
+lathe('glaze',(-.12,.02,z),[(0,0),(.055,0),(.085,.05),(.088,.10),(.055,.17),(.042,.20),(.052,.225),(.043,.222),(.034,.19),(0,.19)],18); cards('herb_t',(-.12,.02,z+.19),11,.27,.15,.75,5,False); cards('lav_t',(-.12,.02,z+.19),7,.31,.13,.5,6,False)
+for x,y,h in((.30,-.13,.16),(.24,-.05,.10)): lathe('iron',(x,y,z),[(0,0),(.055,0),(.05,.012),(0,.012)],14); log('wax',(x,y,z+.01),(x,y,z+h),.024,10,2,.05,cap='wax'); ball('glow',(x,y,z+h+.03),(.009,.009,.026),7,6)
+grp('kitchen_bench')
+for s_ in(-1,1): box('deck',(0,s_*.085,.378),(1.75,.165,.05))
+for x in(-.68,.68): [log('log',(x,s_*.14,0),(x,s_*.09,.36),.045,10,2) for s_ in(-1,1)]
+log('log',(-.68,0,.14),(.68,0,.14),.034)
+grp('kitchen_rack')   # pole with herbs and garlic; origin is the middle of the pole
+log('logdk',(-1.35,0,0),(1.35,0,0),.034,9,4); [tube('strawb',[(x,0,.43),(x,.006,.2),(x,0,.035),(x,-.04,0),(x,0,-.04),(x,.04,0),(x,0,.035)],.008) for x in(-1.1,1.1)]
+for i,x in enumerate((-1.22,-.92,-.33,-.05,.55,.84,1.22)): m=('herb_t','lav_t')[i%2]; tube('strawb',[(x,0,-.03),(x,0,-.10)],.006); loop_h('strawb',(x,0,-.125),.016,.009,10); cards(m,(x,0,-.11),13,.34,.16,.34,20+i)
+for x,n in((-.63,8),(.26,9),(1.03,7)):   # garlic braids
+    tube('strawb',[(x+.008*math.sin(i*1.9),.008*math.cos(i*1.9),-.03-i*.045) for i in range(n+2)],.011)
+    for i in range(n*2): a=i*2.4; zz=-.10-i*.0225; r=.036; p=(x+r*math.cos(a),r*math.sin(a),zz); ball('wax',p,(.030,.030,.027),9,6,.10,.95); log('wax',(p[0],p[1],p[2]+.018),(x+.01*math.cos(a),.01*math.sin(a),p[2]+.05),.010,5,1,0,.004,cap='wax')
+grp('kitchen_shelves')   # two shelves of jars; back against the wall
+for z in(0,.40):
+    box('deck',(0,-.15,z),(2.1,.28,.045)); [(box('iron',(x,-.012,z-.10),(.03,.014,.20)),tube('iron',[(x,-.02,z-.19),(x,-.10,z-.12),(x,-.22,z-.03)],.009)) for x in(-.85,0,.85)]
+jar=lambda x,z,s,m: (lathe(m,(x,-.15,z+.023),[(0,0),(.055*s,0),(.072*s,.05*s),(.072*s,.13*s),(.048*s,.165*s),(.052*s,.18*s),(.044*s,.18*s)],16),lathe('deck',(x,-.15,z+.023+.172*s),[(.046*s,0),(.046*s,.03),(0,.034)],12))
+bott=lambda x,z,s,m: (lathe(m,(x,-.15,z+.023),[(0,0),(.042*s,0),(.046*s,.02),(.046*s,.14*s),(.017*s,.20*s),(.016*s,.27*s),(.020*s,.275*s),(.0,.278*s)],14),log('deck',(x,-.15,z+.02+.27*s),(x,-.15,z+.05+.27*s),.012,8,1,0))
+for i,(x,k,s_,m) in enumerate(((-.94,'j',1,'clay'),(-.76,'j',.8,'glaze'),(-.60,'j',1.1,'clay'),(.36,'b',1,'glaze'),(.48,'b',.85,'clay'),(.60,'b',1.05,'glaze'),(.86,'j',1.15,'clay'))): (jar if k=='j' else bott)(x,0,s_,m)
+for i in range(5): bowl((-.30,-.15,.023+i*.022),'clay',.10,.055)
+for i in range(6): plate((-.02,-.15,.023+i*.012),'glaze',.12)
+for i,(x,k,s_,m) in enumerate(((-.90,'b',1,'glaze'),(-.78,'b',.9,'glaze'),(-.20,'j',1.05,'glaze'),(.0,'j',.85,'clay'),(.18,'j',1,'clay'),(.92,'b',1.1,'clay'))): (jar if k=='j' else bott)(x,.40,s_,m)
+for x,m in((-.52,'herb_t'),(.55,'lav_t')): lathe('clay',(x,-.15,.423),[(0,0),(.05,0),(.072,.11),(.078,.11),(.078,.13),(.066,.13),(.062,.11),(0,.105)],16); cards(m,(x,-.15,.52),12,.22,.13,.75,40+int(x*10),False)
+for i in range(3): mug((.72-.13*i,-.15,.423)) if i!=1 else None
 if __name__=='__main__':
     out={}
     for g,L in EXTRA.items():

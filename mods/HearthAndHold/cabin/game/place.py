@@ -15,4 +15,6 @@ FSOLID['gate_pillar']=[(3741512247,bx(-.47,.47,-.47,.47,0,2.35))]; FSOLID['yard_
 _g=-.45+.76; PLACE+=[('horse_banner',(-4.50,-2.05,4.55),1.5708),('stall_plaque',(11.6,-3.285,_g),0),('stall_plaque',(18.0,-3.285,_g),0),('stall_plaque',(13.45+1.35*math.cos(-1.25)+.085*math.sin(-1.25),-3.2+1.35*math.sin(-1.25)-.085*math.cos(-1.25),_g),-1.25)]
 PLACE+=[('bath_water',(-12.2,10.5,.06),0),('bath_steam',(-12.2,10.5,.06),0),('bath_candles',(-12.2,10.5,0),0),('bath_bench',(-10.32,12.05,0),0),('bath_bucket',(-10.45,11.2,0),.5)]
 FSOLID['bath_bench']=[(WOOD,bx(-.2,.2,-.5,.5,0,.55))]; FSOLID['bath_bucket']=[(WOOD,ring(.17,.17,0,.3,8))]
+PLACE+=[('kitchen_hearth',(3.25,6.82,0),0),('kitchen_table',(-1.35,4.0,.02),0),('kitchen_bench',(-1.35,3.25,.02),0),('kitchen_bench',(-1.35,4.75,.02),0),('kitchen_rack',(.15,6.25,2.47),0),('kitchen_shelves',(-2.6,6.83,1.50),0)]
+FSOLID['kitchen_hearth']=[(3741512247,bx(-.9,.9,-.86,0,0,2.95)),(3741512247,bx(-.9,.9,-1.0,-.8,0,.11))]; FSOLID['kitchen_table']=[(WOOD,bx(-1.08,1.08,-.5,.5,0,.73))]; FSOLID['kitchen_bench']=[(WOOD,bx(-.88,.88,-.17,.17,0,.4))]; FSOLID['kitchen_shelves']=[(WOOD,bx(-1.05,1.05,-.29,0,-.02,.03)),(WOOD,bx(-1.05,1.05,-.29,0,.38,.43))]
 def turn(P,pos,a): c,s=math.cos(a),math.sin(a); return [(pos[0]+x*c-y*s,pos[1]+x*s+y*c,pos[2]+z) for x,y,z in P]
