@@ -28,7 +28,7 @@ def stump():
     u,v=(x/N-.5)*2,(y/N-.5)*2; r=np.hypot(u,v); a=np.arctan2(v,u); rr=r*(1+.035*np.sin(a*3+.6)+.03*np.sin(a*7+2))+noise(5,5,5,1.3)*.016; q=rr*46+noise(6,3,3,1)*.35; k=q%1; line=np.clip(1-k/.42,0,1)**1.6; var=noise(7,2,2,1)*.1; fine=noise(8,140,140,.4); cr=np.zeros((N,N)); g=np.random.default_rng(3)
     for _ in range(7): t=g.uniform(-3.14,3.14); L=g.uniform(.25,.8); d=np.abs(np.angle(np.exp(1j*(a-t-.1*np.sin(r*9)))))*r; cr=np.maximum(cr,np.clip(1-d/(.007*(1-.6*r/L)+.0005),0,1)*(r<L)*(r>.02))
     heart=1-S(.1,.55,r); c=mix((.46,.285,.145),(.27,.145,.065),np.clip(.62*line+.28*heart+var+.05*fine,0,1)); c*=(1-.45*S(.93,1.0,r))[...,None]*(1-.8*cr)[...,None]; return save('stumptop',c,-.25*line+.1*fine-2*cr,1.6,.20+.05*line)
-J=[(stump,()),(weave,('linen',(.42,.35,.265),(.72,.64,.52),201)),(weave,('woolblue',(.018,.034,.062),(.060,.098,.155),211,64)),(weave,('woolrust',(.10,.026,.014),(.25,.075,.036),221,64)),(knit,('knit',(.30,.24,.175),(.74,.66,.54),231)),(bark,('bark',)),(furt,('furcream',(.52,.44,.34),(.90,.84,.74),241)),(furt,('furbrown',(.045,.022,.012),(.26,.145,.075),251)),(furt,('furgrey',(.07,.066,.064),(.40,.385,.37),261))]
+J=[(stump,()),(tex.simple,('silver',(.24,.25,.27),(.60,.61,.63),271,7,.5,.85)),(weave,('linen',(.42,.35,.265),(.72,.64,.52),201)),(weave,('woolblue',(.018,.034,.062),(.060,.098,.155),211,64)),(weave,('woolrust',(.10,.026,.014),(.25,.075,.036),221,64)),(knit,('knit',(.30,.24,.175),(.74,.66,.54),231)),(bark,('bark',)),(furt,('furcream',(.52,.44,.34),(.90,.84,.74),241)),(furt,('furbrown',(.045,.022,.012),(.26,.145,.075),251)),(furt,('furgrey',(.07,.066,.064),(.40,.385,.37),261))]
 def go(i): return J[i][0](*J[i][1])
 if __name__=='__main__':
     with PP(4) as p: print(list(p.map(go,range(len(J)))))

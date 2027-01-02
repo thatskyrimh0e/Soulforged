@@ -13,6 +13,7 @@ def mat(m):
     x=mats[m]=bpy.data.materials.new(m); x.use_nodes=True; n=x.node_tree.nodes; l=x.node_tree.links; full=m; m,_,lay=m.partition('#'); n.clear(); N=n.new; out=N('ShaderNodeOutputMaterial'); tr=N('ShaderNodeBsdfTransparent')
     if m=='glass': l.new(tr.outputs[0],out.inputs[0]); return x
     b=N('ShaderNodeBsdfPrincipled'); b.inputs['Roughness'].default_value=.6; t=N('ShaderNodeTexImage'); t.image=IM.get(m) or IM.setdefault(m,img(m,0,bool(lay))); c=N('ShaderNodeVertexColor'); c.layer_name='c'; mx=N('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; l.new(t.outputs[0],mx.inputs[6]); l.new(c.outputs[0],mx.inputs[7]); l.new(mx.outputs[2],b.inputs['Base Color']); nt=N('ShaderNodeTexImage'); nt.image=IM.get(m+'_n') or IM.setdefault(m+'_n',img(m+'_n',1)); nm=N('ShaderNodeNormalMap'); l.new(nt.outputs[0],nm.inputs['Color']); l.new(nm.outputs[0],b.inputs['Normal'])
+    if m=='silver': b.inputs['Metallic'].default_value=.85; b.inputs['Roughness'].default_value=.33
     if m=='glow': b.inputs['Emission Color'].default_value=(1,.6,.3,1); b.inputs['Emission Strength'].default_value=4
     g=N('ShaderNodeNewGeometry'); ms=N('ShaderNodeMixShader'); l.new(g.outputs['Backfacing'],ms.inputs[0]); l.new(b.outputs[0],ms.inputs[1]); l.new((b if lay else tr).outputs[0],ms.inputs[2]); 
     if lay and int(lay):

@@ -162,15 +162,15 @@ def horse(c,s,fx,th=.03):   # iron silhouette with raised cheek, eye, bridle and
         vs=[(c[0]+fx*x*s,c[1]+sd*th/2,c[2]+y*s) for x,y in O]; fs=[]
         for t in tr:
             a,b,d=[V(vs[k]) for k in t]; fs.append(t if (b-a).cross(d-a).y*sd>0 else tuple(t)[::-1])
-        put('iron',vs,fs,[[(O[k][0],O[k][1]) for k in f] for f in fs])
-        ball('iron',T(.16,.64,sd*th*.5),(.13*s,.022,.155*s),14,9); ball('iron',T(.40,.50,sd*th*.5),(.12*s,.016,.085*s),12,8,0,1,ry(fx*.9)); ball('iron',T(-.08,.45,sd*th*.5),(.20*s,.02,.30*s),14,9,0,1,ry(-fx*.35))
-        ball('rock',T(.265,.755,sd*(th*.5+.014)),(.022*s,.014,.018*s),8,6); ball('soot',T(.565,.415,sd*(th*.5+.002)),(.022*s,.008,.016*s),8,6)
-        e=sd*(th*.5+.020); [tube('log',[T(*p,e*k) for p,k in L_],.011) for L_ in([((.455,.655),.8),((.40,.52),1.25),((.345,.415),.8)],[((.30,.86),.8),((.17,.70),1.5),((.13,.47),.8)],[((.14,.50),1),((.24,.56),1.5),((.40,.52),1.25)])]
+        put('silver',vs,fs,[[(O[k][0],O[k][1]) for k in f] for f in fs])
+        ball('silver',T(.16,.64,sd*th*.5),(.13*s,.022,.155*s),14,9); ball('silver',T(.40,.50,sd*th*.5),(.12*s,.016,.085*s),12,8,0,1,ry(fx*.9)); ball('silver',T(-.08,.45,sd*th*.5),(.20*s,.02,.30*s),14,9,0,1,ry(-fx*.35))
+        ball('soot',T(.265,.755,sd*(th*.5+.014)),(.022*s,.014,.018*s),8,6); ball('soot',T(.565,.415,sd*(th*.5+.002)),(.022*s,.008,.016*s),8,6)
+        e=sd*(th*.5+.020); [tube('leather',[T(*p,e*k) for p,k in L_],.011) for L_ in([((.455,.655),.8),((.40,.52),1.25),((.345,.415),.8)],[((.30,.86),.8),((.17,.70),1.5),((.13,.47),.8)],[((.14,.50),1),((.24,.56),1.5),((.40,.52),1.25)])]
     vs=[(c[0]+fx*x*s,c[1]+d*th/2,c[2]+y*s) for d in(-1,1) for x,y in O]; fs=[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; 
     if fx<0: fs=[f[::-1] for f in fs]
-    put('iron',vs,fs,[[(.02*(i%9),.0),(.02*(i%9)+.02,0),(.02*(i%9)+.02,.03),(.02*(i%9),.03)] for i in range(n)])
+    put('silver',vs,fs,[[(.02*(i%9),.0),(.02*(i%9)+.02,0),(.02*(i%9)+.02,.03),(.02*(i%9),.03)] for i in range(n)])
     for (x,y),k in(((.10,.92),.9),((-.02,.885),1),((-.13,.79),1.05),((-.22,.68),1.05),((-.29,.55),1),((-.35,.41),.95),((-.39,.26),.85)):
-        for d in(-.008,.010): tube('iron',[T(x+.03-k*(.13*t)+.05*k*max(0,t-.6),y+k*(.05*math.sin(t*3.3)-.12*t*t),d+.01*math.sin(t*5)) for t in[i/7 for i in range(8)]],.014*s)
+        for d in(-.008,.010): tube('silver',[T(x+.03-k*(.13*t)+.05*k*max(0,t-.6),y+k*(.05*math.sin(t*3.3)-.12*t*t),d+.01*math.sin(t*5)) for t in[i/7 for i in range(8)]],.014*s)
 def curl(c,r,a0,turns,sd=1,w=.012): tube('iron',[(c[0]+sd*r*(1-t*.78)*math.cos(a0+t*turns*6.2832),c[1],c[2]+r*(1-t*.78)*math.sin(a0+t*turns*6.2832)) for t in[i/22 for i in range(23)]],w)
 for nm,sx in(('gate_left',1),('gate_right',-1)):
     grp(nm); GW=1.56; tp=lambda x:1.95+.55*math.sin(min(1,x/GW)*1.5708)**1.6; X=lambda x:sx*x; rc,rr_=(.79,1.18),.56
@@ -183,6 +183,8 @@ for nm,sx in(('gate_left',1),('gate_right',-1)):
         for a_,b_ in segs: b_>a_ and log('iron',(X(x),0,a_),(X(x),0,b_),.013,6,1,0)
         z=tp(x)+.14; log('iron',(X(x),0,z),(X(x),0,z+.13),.026,6,1,0,.003); ball('iron',(X(x),0,z),(.028,.028,.016),8,5)
         i<10 and ball('iron',(X(x+GW/22),0,.31),(.02,.016,.05),8,6)
+    for sd in(-1,1):   # dark plate behind the horse
+        vs=[(X(rc[0]),sd*.007,rc[1])]+[(X(rc[0])+(rr_-.05)*math.cos(6.2831853*i/40),sd*.007,rc[1]+(rr_-.05)*math.sin(6.2831853*i/40)) for i in range(40)]; fs=[(0,1+i,1+(i+1)%40) for i in range(40)]; put('soot',vs,[f[::-1] for f in fs] if sd>0 else fs,[[(vs[k][0],vs[k][2]) for k in (f[::-1] if sd>0 else f)] for f in fs])
     horse((X(rc[0]+.015),0,rc[1]-.01),.80,sx); [curl((X(x),0,z),.115,a,1.15,sx) for x,z,a in((.16,.62,1.57),(1.42,.62,1.57),(.15,1.68,-1.57),(1.43,1.76,-1.57))]
     box('iron',(X(GW-.06),0,1.18),(.10,.07,.22))
 grp('gate_pillar',True)

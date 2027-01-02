@@ -3,7 +3,7 @@ from scipy.spatial import ConvexHull
 U=87.5; HK=69.99125   # one cabin metre in game units; game units per physics metre
 p=struct.pack; f4=lambda *a:p('<%df'%len(a),*a)
 TP='textures\\hearthhold\\cabin\\'
-GL={**{k:(20,.15) for k in('linen','knit','woolblue','woolrust','bark','furcream','furbrown','furgrey','furcream_t','furbrown_t','furgrey_t')},'stumptop':(60,.5),'metal':(60,.8),'glass':(150,1.5),'floor':(70,.7),'snow':(20,.25),'iron':(60,.9),'tile':(45,.5)}
+GL={'silver':(110,2.2),**{k:(20,.15) for k in('linen','knit','woolblue','woolrust','bark','furcream','furbrown','furgrey','furcream_t','furbrown_t','furgrey_t')},'stumptop':(60,.5),'metal':(60,.8),'glass':(150,1.5),'floor':(70,.7),'snow':(20,.25),'iron':(60,.9),'tile':(45,.5)}
 def write(path,name,parts,hulls,sse=True):
     S=[];B=[]
     def st(s):
