@@ -12,4 +12,5 @@ FSOLID={'loftbed':[(CARPET,bx(-1.1,1.1,-1.2,1.1,0,.5)),(WOOD,bx(-1.25,1.25,1.08,
  'bunkbed':[(CARPET,bx(-1.12,1.12,-.58,.58,0,.46)),(CARPET,bx(-1.12,1.12,-.58,.58,1.30,1.57)),(WOOD,bx(-1.15,-1.0,-.6,.6,0,2.15)),(WOOD,bx(1.0,1.15,-.6,.6,0,2.15)),(WOOD,bx(.5,1.02,-.75,-.6,0,1.8))]}
 for g,s in(('gate_left',1),('gate_right',-1)): FSOLID[g]=[(WOOD,bx(*sorted((0,s*1.58)),-.05,.05,0,2.2))]
 FSOLID['gate_pillar']=[(3741512247,bx(-.47,.47,-.47,.47,0,2.35))]; FSOLID['yard_wall']=[(3741512247,bx(-1.75,1.75,-.28,.28,-.3,1.25))]
+_g=-.45+.76; PLACE+=[('horse_banner',(-4.50,-2.05,4.55),1.5708),('stall_plaque',(11.6,-3.285,_g),0),('stall_plaque',(18.0,-3.285,_g),0),('stall_plaque',(13.45+1.35*math.cos(-1.25)+.085*math.sin(-1.25),-3.2+1.35*math.sin(-1.25)-.085*math.cos(-1.25),_g),-1.25)]
 def turn(P,pos,a): c,s=math.cos(a),math.sin(a); return [(pos[0]+x*c-y*s,pos[1]+x*s+y*c,pos[2]+z) for x,y,z in P]

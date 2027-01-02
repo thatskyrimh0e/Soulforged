@@ -9,8 +9,8 @@ exec(pre)
 S=1.25; H=10.5
 GRP=['x']; PIECES={}; REAL=[False]
 def grp(n,real=False): GRP[0]=n; REAL[0]=real
-MATMAP={'strawb':'straw','straw2':'straw','brown':'leather','steel':'iron','chairdk':'logdk','ice':'glass','beam':'log','beamdk':'logdk','deckside':'deck','stonebk':'rock','stonecap':'rock','tile':'rock','door':'cabdoor','chair':'deck','poolbed':'rock','hide':'logdk'}
-SCALE={'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
+MATMAP={'strawb':'straw','straw2':'straw','brown':'leather','steel':'iron','chairdk':'logdk','ice':'glass','beam':'log','beamdk':'logdk','deckside':'deck','stonebk':'rock','stonecap':'rock','tile':'rock','door':'cabdoor','chair':'deck','poolbed':'rock','hide':'leather'}
+SCALE={'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
 def put(m,vs,fs,uv,smooth=False,norm=False):
     if m in('fire','flame','bulb'): return
     m=MATMAP.get(m,m); sx,sy=(1,1) if norm else SCALE.get(m,(1,1)); P=PIECES.setdefault((GRP[0],m),[])
@@ -85,7 +85,13 @@ def needles(c,n,s,m='straw',l=.2):   # loose straw: a low mound plus some stray 
 def tuft(*a,**k): pass
 def fn(n): return re.search(r'def %s\(.*?\n(?=\S)'%n,SRC,re.S)[0]
 for n_ in('curve','dragon','lantern','barrel'): exec(fn(n_))
-LT=[]; grp('roof'); dragon((0,-8.7,H-.15),(0,-1,0),1.15); grp('stable'); st=cutp('# ================= STABLE','# ---------- land, trees'); cut=st.index('# fenced yard'); exec(st[:cut]); grp('fence'); exec(st[cut:])
+def both(m,vs,fs,uv,sm=False):   # leather with a little thickness, showing from above and below
+    n=[V((0,0,0)) for _ in vs]
+    for f in fs:
+        q=(V(vs[f[2]])-V(vs[f[0]])).cross(V(vs[f[3]])-V(vs[f[1]]))
+        for k in f: n[k]+=q
+    for d in(1,-1): put(m,[tuple(V(v)+(q.normalized() if q.length>1e-9 else V((0,0,0)))*d*.007) for v,q in zip(vs,n)],[f[::d] for f in fs],[list(u_)[::d] for u_ in uv],sm)
+LT=[]; grp('roof'); dragon((0,-8.7,H-.15),(0,-1,0),1.15); grp('stable'); st=cutp('# ================= STABLE','# ---------- land, trees'); st=st.replace("put('brown',vs,","both('brown',vs,"); cut=st.index('# fenced yard'); exec(st[:cut]); grp('fence'); exec(st[cut:])
 # ---- close the light gaps around the front and back windows
 grp('front'); box('logdk',(0,F,3.25),(10.6,.24,.22)); [box('logdk',((x0+x1)/2,y,z),(x1-x0+.1,.26,.24)) for x0,x1,z0,z1,y in((-4,-1.7,.75,2.55,F),(1.7,4,.75,2.55,F),(-1.1,1.1,1.15,2.45,K)) for z in(z0-.13,z1+.13)]
 # ---- what sits underneath: a dark bed under the boards, and a stone footing down to the snow

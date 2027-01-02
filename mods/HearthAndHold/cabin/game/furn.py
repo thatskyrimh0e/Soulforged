@@ -157,20 +157,20 @@ def smooth(P,n=3):
         for j in range(n): t=j/n; q=.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3); o.append((q.x,q.y))
     return o
 def horse(c,s,fx,th=.03):   # iron silhouette with raised cheek, eye, bridle and curled mane; fx=1 looks towards +x
-    O=[(x-.08,y-.5) for x,y in smooth(HP)]; T=lambda x,y,d=0:(c[0]+fx*(x-.08)*s,c[1]+d,c[2]+(y-.5)*s); tr=tessellate_polygon([[V((x,y,0)) for x,y in O]]); n=len(O)
+    K_=min(1,s/.6); O=[(x-.08,y-.5) for x,y in smooth(HP)]; T=lambda x,y,d=0:(c[0]+fx*(x-.08)*s,c[1]+d,c[2]+(y-.5)*s); tr=tessellate_polygon([[V((x,y,0)) for x,y in O]]); n=len(O)
     for sd in(-1,1):
         vs=[(c[0]+fx*x*s,c[1]+sd*th/2,c[2]+y*s) for x,y in O]; fs=[]
         for t in tr:
             a,b,d=[V(vs[k]) for k in t]; fs.append(t if (b-a).cross(d-a).y*sd>0 else tuple(t)[::-1])
         put('silver',vs,fs,[[(O[k][0],O[k][1]) for k in f] for f in fs])
-        ball('silver',T(.16,.64,sd*th*.5),(.13*s,.022,.155*s),14,9); ball('silver',T(.40,.50,sd*th*.5),(.12*s,.016,.085*s),12,8,0,1,ry(fx*.9)); ball('silver',T(-.08,.45,sd*th*.5),(.20*s,.02,.30*s),14,9,0,1,ry(-fx*.35))
-        ball('soot',T(.265,.755,sd*(th*.5+.014)),(.022*s,.014,.018*s),8,6); ball('soot',T(.565,.415,sd*(th*.5+.002)),(.022*s,.008,.016*s),8,6)
-        e=sd*(th*.5+.020); [tube('leather',[T(*p,e*k) for p,k in L_],.011) for L_ in([((.455,.655),.8),((.40,.52),1.25),((.345,.415),.8)],[((.30,.86),.8),((.17,.70),1.5),((.13,.47),.8)],[((.14,.50),1),((.24,.56),1.5),((.40,.52),1.25)])]
+        ball('silver',T(.16,.64,sd*th*.5),(.13*s,.022*K_,.155*s),14,9); ball('silver',T(.40,.50,sd*th*.5),(.12*s,.016*K_,.085*s),12,8,0,1,ry(fx*.9)); ball('silver',T(-.08,.45,sd*th*.5),(.20*s,.02*K_,.30*s),14,9,0,1,ry(-fx*.35))
+        ball('soot',T(.265,.755,sd*(th*.5+.014*K_)),(.022*s,.014*K_,.018*s),8,6); ball('soot',T(.565,.415,sd*(th*.5+.002*K_)),(.022*s,.008*K_,.016*s),8,6)
+        e=sd*(th*.5+.020*K_); [tube('leather',[T(*p,e*k) for p,k in L_],.011*K_) for L_ in([((.455,.655),.8),((.40,.52),1.25),((.345,.415),.8)],[((.30,.86),.8),((.17,.70),1.5),((.13,.47),.8)],[((.14,.50),1),((.24,.56),1.5),((.40,.52),1.25)])]
     vs=[(c[0]+fx*x*s,c[1]+d*th/2,c[2]+y*s) for d in(-1,1) for x,y in O]; fs=[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; 
     if fx<0: fs=[f[::-1] for f in fs]
     put('silver',vs,fs,[[(.02*(i%9),.0),(.02*(i%9)+.02,0),(.02*(i%9)+.02,.03),(.02*(i%9),.03)] for i in range(n)])
     for (x,y),k in(((.10,.92),.9),((-.02,.885),1),((-.13,.79),1.05),((-.22,.68),1.05),((-.29,.55),1),((-.35,.41),.95),((-.39,.26),.85)):
-        for d in(-.008,.010): tube('silver',[T(x+.03-k*(.13*t)+.05*k*max(0,t-.6),y+k*(.05*math.sin(t*3.3)-.12*t*t),d+.01*math.sin(t*5)) for t in[i/7 for i in range(8)]],.014*s)
+        for d in(-.008,.010): tube('silver',[T(x+.03-k*(.13*t)+.05*k*max(0,t-.6),y+k*(.05*math.sin(t*3.3)-.12*t*t),(d+.01*math.sin(t*5))*K_) for t in[i/7 for i in range(8)]],.014*s)
 def curl(c,r,a0,turns,sd=1,w=.012): tube('iron',[(c[0]+sd*r*(1-t*.78)*math.cos(a0+t*turns*6.2832),c[1],c[2]+r*(1-t*.78)*math.sin(a0+t*turns*6.2832)) for t in[i/22 for i in range(23)]],w)
 for nm,sx in(('gate_left',1),('gate_right',-1)):
     grp(nm); GW=1.56; tp=lambda x:1.95+.55*math.sin(min(1,x/GW)*1.5708)**1.6; X=lambda x:sx*x; rc,rr_=(.79,1.18),.56
@@ -194,6 +194,27 @@ grp('gate_lantern'); [box('iron',(x*.11,y*.11,.2),(.02,.02,.34)) for x in(-1,1) 
 grp('yard_wall'); [stones((-1.75*s,-.24*s,-.3),(s,0,0),(0,0,1),3.5,1.45) for s in(1,-1)]
 for i in range(9): ball('rock',(-1.56+i*.39,R(-.03,.03),1.17),(.23,R(.27,.33),R(.08,.12)),9,6,.35,.6)
 for i in range(9): ball('snow',(-1.56+i*.39+R(-.05,.05),R(-.03,.03),1.27),(.20,.22,.03),10,4,.5)
+# ---- the silver horse again: door knocker, stall plaques, banner
+def disc(m,c,r,y0,y1,n=32,rz_=1):   # round plate facing -y
+    vs=[(c[0],c[1]+y0,c[2])]+[(c[0]+r*math.cos(6.2831853*i/n),c[1]+y0,c[2]+r*rz_*math.sin(6.2831853*i/n)) for i in range(n)]; fs=[(0,1+i,1+(i+1)%n) for i in range(n)]; put(m,vs,fs,[[(vs[k][0],vs[k][2]) for k in f] for f in fs])
+    R_=vs[1:]+[(x,c[1]+y1,z) for x,_,z in vs[1:]]; fs=[(i,n+i,n+(i+1)%n,(i+1)%n) for i in range(n)]; put(m,R_,fs,[[(f[0]*.03,0),(f[0]*.03,.02),(f[0]*.03+.03,.02),(f[0]*.03+.03,0)] for f in fs])
+loop=lambda m,c,r,w,n=28,rz_=1: tube(m,[(c[0]+r*math.cos(6.2831853*i/n),c[1],c[2]+r*rz_*math.sin(6.2831853*i/n)) for i in range(n+1)],w)
+grp('frontdoor'); kc=(.585,-.0375,1.60); disc('soot',kc,.135,-.016,0); loop('silver',(kc[0],kc[1]-.014,kc[2]),.135,.010); horse((kc[0],kc[1]-.024,kc[2]+.005),.20,1,.014)
+ball('silver',(kc[0],kc[1]-.03,kc[2]-.125),(.022,.022,.018),10,6); loop('silver',(kc[0],kc[1]-.042,kc[2]-.205),.078,.011); ball('silver',(kc[0],kc[1]-.040,kc[2]-.283),(.022,.018,.018),10,6); ball('iron',(kc[0],kc[1]-.008,kc[2]-.283),(.032,.014,.032),10,6)
+grp('stall_plaque'); disc('logdk',(0,0,0),.27,-.03,0,36,1.12); loop('iron',(0,-.028,0),.27,.013,36,1.12); horse((0,-.042,.055),.36,1,.016)
+box('silver',(0,-.036,-.185),(.27,.012,.062)); [ball('iron',(x,-.044,-.185),(.008,.005,.008),6,4) for x in(-.122,.122)]; [ball('iron',(0,-.034,z),(.014,.009,.014),8,5) for z in(.268,-.262)]
+grp('horse_banner'); BW,BH=.62,1.95
+def wav(x,z): e=min(1,abs(x)/BW); return -.075+.030*e*e*math.sin(z*5+x*3)+.014*e*math.sin(x*11+z*2)
+def bcl(u,v):
+    x=(u-.5)*2*BW; L_=BH-.38*(1-abs(x)/BW) if abs(x)<BW else BH; L_=BH-.34*abs(math.cos((x/BW)*math.pi/2)); z=-.04-v*L_; return(x,wav(x,z),z)
+sheet('woolblue',lambda u,v:bcl(1-u,v),28,40,.008)
+for k,w in((1.0,.014),(.90,.007)):
+    E=[(.5-.5*k,i/20*k) for i in range(21)]+[(.5-.5*k+k*i/28,k) for i in range(1,29)]+[(.5+.5*k,k-i/20*k) for i in range(1,21)]; tube('silvercloth',[(p[0],p[1]-.006,p[2]-(.06*(1-k)*6 if 0 else 0)) for p in(bcl(*q) for q in E)],w)
+hc=(0,-.94); loop('silvercloth',(0,-.094,hc[1]),.44,.012,40); loop('silvercloth',(0,-.092,hc[1]),.40,.006,40)
+_h=horse; n0={k:len(v) for k,v in PIECES.items()}; horse((.01,-.088,hc[1]),.64,1,.012)
+for (g_,m),P in list(PIECES.items()):   # the banner's horse is stitched cloth, not metal
+    if g_=='horse_banner' and m in('silver','leather'): PIECES.setdefault((g_,'silvercloth' if m=='silver' else 'woolrust'),[]).extend(P); del PIECES[g_,m]
+log('logdk',(-.76,-.05,0),(.76,-.05,0),.024,10,4,.02); [ball('silver',(s_*.78,-.05,0),(.04,.04,.04),12,8) for s_ in(-1,1)]; [loop('iron',(x,-.05,-.02),.035,.006,12) for x in(-.5,-.25,0,.25,.5)]; [log('iron',(x,.06,0),(x,-.06,0),.012,6) for x in(-.66,.66)]
 if __name__=='__main__':
     out={}
     for g in dict.fromkeys(k[0] for k in PIECES):
