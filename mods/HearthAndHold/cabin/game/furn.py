@@ -371,7 +371,7 @@ grp('pet_bed')
 for k in range(5):
     r=.44+.018*k; tube('straw',[(r*math.cos(6.2831853*i/36),r*math.sin(6.2831853*i/36)*.88,.03+k*.042+(.05 if abs(i-27)>5 else -.006*k)*(k>1)) for i in range(37)],.027,7)
 cush('linen',(0,0,.06),(.41,.36,.05),I,.95,.6,n=28,k=8,wr=.01); fur('furcream',lambda a,b:((a,b,.105-.25*(a*a+b*b)*-.3),(0,0,1)),.37,.32,.06,.95,.03,seg=36,seed=81)
-tube('straw2' if 0 else 'linen',[(.56,.16,.03),(.62,.14,.035),(.68,.15,.03)],.018); [ball('linen',(x,y,.03),(.028,.024,.022),8,6,.1) for x,y in((.545,.175),(.55,.145),(.695,.17),(.69,.13))]   # a bone
+pass   # (Honey's toys for this basket are made in yard.py)
 grp('music')   # lute on the wall, drum and flute below; back at y=0
 z=1.55; cush('deck',(0,-.055,z),(.165,.07,.215),I,.9,.85,n=26,k=14,wr=0); vs=[(.155*math.cos(t)*(1-.10*max(0,math.sin(t))),-.122,z+.205*math.sin(t)) for t in[6.2831853*i/28 for i in range(28)]]
 lathe('soot',(0,0,0),[(0,0),(.036,0)],16); P_=PIECES[GRP[0],'soot'][-1]; P_[0][:]=[(x,-.128,z+.04+y) for x,y,_ in P_[0]]; P_[1][:]=[f[::1] for f in P_[1]]
