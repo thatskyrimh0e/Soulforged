@@ -44,7 +44,7 @@ class Warp:
         e=sm(158.5,163,z)*(y>90); sg=np.sign(x); P[:,0]-=e*(abs(x)-7.0)*sg*.12
         return P
 CHAIN={'HorseNeck1':None,'HorseNeck2':'HorseNeck1','HorseNeck3':'HorseNeck2','HorseNeck4':'HorseNeck3','HorseScull':'HorseNeck4','HorseJaw':'HorseScull','HorseLowerLip':'HorseJaw','HorseFrontLip':'HorseScull','HorseL_UpperLip':'HorseScull','HorseR_UpperLip':'HorseScull','HorseLEar':'HorseScull','HorseREar':'HorseScull','HorseL_Eyelid':'HorseScull','HorseR_Eyelid':'HorseScull','HorseMane_Upper01':'HorseNeck4','HorseMane_Upper02':'HorseMane_Upper01','HorseMane_Lower01':'HorseNeck3','HorseMane_Lower02':'HorseMane_Lower01','HorseTail1':None,'HorseTail2':'HorseTail1','HorseTail3':'HorseTail2','HorseTail4':'HorseTail3'}
-STANCE={'HorseNeck1':(5,0),'HorseNeck2':(8,3),'HorseNeck3':(8,4),'HorseNeck4':(3,5),'HorseScull':(-46,8),'HorseJaw':(17.5,0),'HorseTail1':(42,0),'HorseTail2':(26,0),'HorseTail3':(13,0),'HorseTail4':(5,0)}
+STANCE={'HorseNeck1':(4,0),'HorseNeck2':(7,3),'HorseNeck3':(7,4),'HorseNeck4':(6,5),'HorseScull':(-46,8),'HorseJaw':(17.5,0),'HorseTail1':(50,0),'HorseTail2':(25,0),'HorseTail3':(13,0),'HorseTail4':(5,0)}
 def stance(arm,S=STANCE):
     # the imported bones are not linked to each other, so carry each turn down the chain by hand
     from mathutils import Matrix as M; import math; D={}

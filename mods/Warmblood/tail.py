@@ -1,12 +1,12 @@
 # A full, banged warmblood tail, built lying straight back along the four tail bones so the game can hang and swing it.
 import numpy as np, math
 from shape import pr,sm
-def make(seed=5,n=120,root=(0.,-63.5,117.5),L=116):
+def make(seed=5,n=168,root=(0.,-68.,115.5),L=112):
     r=np.random.default_rng(seed); v=[];f=[];uv=[];c=[];w=[]; seg=11
-    bones=[('HorseTail1',0),('HorseTail2',-92.4),('HorseTail3',-114.5),('HorseTail4',-141.8)]
-    def wt(y): a=[1]+[float(sm(b+7,b-7,y)) for _,b in bones[1:]]; return [(bones[i][0],a[i]*(1-(a[i+1] if i<3 else 0))) for i in range(4)]
-    rad=lambda s: pr(s,[(0,1.9),(10,2.5),(24,4.0),(45,6.2),(70,7.0),(95,6.6),(118,5.6)])
-    def axis(s): return np.array((0,root[1]-s,root[2]-3.4*float(sm(0,14,s))))
+    bones=[('HorsePelvis',0),('HorseTail1',-73.),('HorseTail2',-92.4),('HorseTail3',-114.5),('HorseTail4',-141.8)]
+    def wt(y): a=[1]+[float(sm(b+(7 if b<-80 else 3),b-(7 if b<-80 else 3),y)) for _,b in bones[1:]]; return [(bones[i][0],a[i]*(1-(a[i+1] if i<4 else 0))) for i in range(5)]
+    rad=lambda s: pr(s,[(0,1.5),(7,2.7),(18,4.6),(36,7.4),(60,9.2),(85,9.0),(104,7.8),(118,6.8)])
+    def axis(s): return np.array((0,root[1]-s,root[2]-1.5*float(sm(0,14,s))))
     def add(rows,U,C):
         o=len(v); k=len(rows[0])
         for a,b in zip(rows,C):
@@ -16,7 +16,7 @@ def make(seed=5,n=120,root=(0.,-63.5,117.5),L=116):
     for R,s1,al in((.62,104,(.02,.10)),):   # solid dark heart, so daylight never shows through
         S=np.linspace(-3,s1,12); add([[axis(s)+np.array((math.cos(q)*.85,0,math.sin(q)))*float(rad(max(0,s)))*R*(1 if s<s1-8 else .6) for q in np.linspace(0,2*math.pi,9)] for s in S],[[(.05+.11*j,.25+.4*s/s1) for j in range(9)] for s in S],[[.30]*9]*len(S))
     for i in range(n):
-        lay=(i%3)/2; s0=r.uniform(-2,20)*(1 if lay<.9 else .7); s1=L+r.normal(0,2.2)-3*(1-lay); q0=i*2.399963; tw=r.normal(0,.22); wd=r.uniform(1.5,2.5); u0=r.integers(0,6)/6; ph=r.uniform(0,6.28); R=.70+.32*lay+r.uniform(-.04,.04); rows=[];U=[];C=[]
+        lay=(i%3)/2; s0=r.uniform(-1,24)*(1 if lay<.9 else .7); s1=L+r.normal(0,2.2)-3*(1-lay); q0=i*2.399963; tw=r.normal(0,.22); wd=r.uniform(1.6,2.8); u0=r.integers(0,6)/6; ph=r.uniform(0,6.28); R=.70+.32*lay+r.uniform(-.04,.04); rows=[];U=[];C=[]
         for k in range(seg):
             t=k/(seg-1); s=s0+(s1-s0)*t; q=q0+tw*t+.10*math.sin(3*t+ph); rr=float(rad(s))*R*(.55+.45*min(1,t*5)); row=[]; W=wd*(.55+.75*min(1,t*3))*(1-.25*max(0,t-.8)/.2)
             for j in(-1,0,1): z=q+j*W/max(rr,2.2)*.95; row.append(axis(s)+np.array((math.cos(z)*.85,0,math.sin(z)))*rr*(1+(0.03 if j==0 else 0))+np.array((.5*math.sin(4*t+ph)*t,0,.4*math.sin(5*t+ph*2)*t)))

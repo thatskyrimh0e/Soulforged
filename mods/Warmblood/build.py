@@ -15,6 +15,18 @@ with bpy.context.temp_override(object=B,active_object=B,selected_objects=[B]):
     m=B.modifiers.new('Smooth','SUBSURF'); m.levels=m.render_levels=1; m.boundary_smooth='PRESERVE_CORNERS'; bpy.ops.object.modifier_move_to_index(modifier='Smooth',index=0); bpy.ops.object.modifier_apply(modifier='Smooth')
 B.data.polygons.foreach_set('use_smooth',[True]*len(B.data.polygons)); print('body now',len(B.data.vertices),'points',sum(len(f.vertices)-2 for f in B.data.polygons),'triangles')
 
+# spread each neck bone's pull more gently along the crest, so the braids fan out instead of bunching
+me=B.data; p=P(B); nvx=len(p); gs=[g for g in B.vertex_groups if g.name.startswith('Horse') and ('Neck' in g.name or 'Spine' in g.name or 'Mane' in g.name or 'Scull' in g.name or 'Scapula' in g.name)]; ix={g.index:k for k,g in enumerate(gs)}; M=np.zeros((nvx,len(gs)))
+for v in me.vertices:
+    for a in v.groups:
+        if a.group in ix: M[v.index,ix[a.group]]=a.weight
+ed=np.empty(len(me.edges)*2,np.int32); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); dg=np.bincount(ed.ravel(),minlength=nvx)[:,None]; k=(shape.sm(26,42,p[:,1])*shape.sm(93,84,p[:,1])*shape.sm(104,124,p[:,2]+.25*(50-p[:,1])))[:,None]; M0=M.copy()
+for _ in range(60): A=np.zeros_like(M); np.add.at(A,ed[:,0],M[ed[:,1]]); np.add.at(A,ed[:,1],M[ed[:,0]]); M=M*(1-.6*k)+.6*k*A/dg
+M*=M0.sum(1,keepdims=True)/np.maximum(M.sum(1,keepdims=True),1e-9); ch=np.nonzero(np.abs(M-M0).max(1)>1e-4)[0]
+for i in ch.tolist():
+    for g in gs: g.remove([i])
+    for j in np.nonzero(M[i]>.004)[0]: gs[j].add([i],float(M[i,j]),'REPLACE')
+print('neck softened at',len(ch),'points')
 import bmesh; bm=bmesh.new(); bm.from_mesh(B.data); bm.verts.ensure_lookup_table(); seen=set()   # seat the separate soles up inside the hoof edge
 for v0 in bm.verts:
     if v0.index in seen: continue
@@ -51,7 +63,7 @@ def mat(name,c,n=None,rough=.5,spec=.3,alpha=False,shade=None,tint=None,ns=1.,fl
     return m
 def setmat(o,ms): o.data.materials.clear(); [o.data.materials.append(m) for m in ms]
 cm=image('Warmblood_Bay',col,True); nm=image('Warmblood_Bay_n',nn,False,spec); setmat(B,[mat('Warmblood.Coat',cm,nm,.50,.32,flip=True,ns=.9)])
-ei=next(n.image for n in E.material_slots[0].material.node_tree.nodes if n.type=='TEX_IMAGE' and 'Diffuse' in n.name); setmat(E,[mat('Warmblood.Eye',ei,None,.06,.6,tint=(.20,.13,.09))])
+ei=next(n.image for n in E.material_slots[0].material.node_tree.nodes if n.type=='TEX_IMAGE' and 'Diffuse' in n.name); setmat(E,[mat('Warmblood.Eye',ei,None,.04,.9,tint=(.42,.27,.17))])
 coll=bpy.data.collections.new('Warmblood Hair'); sc.collection.children.link(coll)
 def bind(o,W_):
     G={}
