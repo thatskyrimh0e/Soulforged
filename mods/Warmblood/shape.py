@@ -21,20 +21,20 @@ class Warp:
     def __call__(s,P):
         P=np.array(P,float); x,y,z=P.T; torso=sm(66,84,z)*sm(66,50,y)
         # legs: finer bone, with knees, hocks and fetlocks still showing
-        F=[(0,1.0),(6,.98),(11,.86),(17,.90),(23,.80),(31,.79),(36,.87),(41,.90),(47,.86),(56,.90),(66,.97),(74,1)]; H=[(0,1.0),(6,.98),(11,.86),(17,.90),(23,.80),(33,.80),(40,.86),(47,.91),(54,.86),(62,.88),(72,.96),(78,1)]
+        F=[(0,1.0),(6,.98),(11,.86),(17,.90),(23,.80),(31,.79),(36,.87),(41,.90),(47,.86),(56,.90),(66,.97),(74,1)]; H=[(0,1.0),(6,.98),(11,.86),(17,.90),(23,.80),(33,.80),(40,.86),(47,.91),(54,.90),(62,.97),(72,1.0),(78,1)]
         for (nm,sg),(zz,r) in s.c.items():
             m=((y>25) if nm=='f' else (y<-35))&(x*sg>0)&(z<(74 if nm=='f' else 78))&(y<66); k=pr(z[m],F if nm=='f' else H)
             for a,i in((0,0),(1,1)): c=np.interp(z[m],zz,r[:,i]); P[m,a]=c+(P[m,a]-c)*(k if a else 1-(1-k)*.85)
         # topline: withers, a level back, a long rounded croup
-        top=pr(y,[(-76,0),(-66,.6),(-54,.6),(-42,.4),(-30,1.2),(-18,3.0),(-6,4.2),(4,4.3),(13,4.2),(22,3.9),(30,2.6),(40,.8),(50,.4),(60,0)]); P[:,2]+=top*sm(98,122,z)*sm(66,48,y)
+        top=pr(y,[(-76,0),(-66,.6),(-54,.6),(-42,.4),(-30,1.2),(-18,3.0),(-6,4.2),(4,4.3),(13,4.2),(22,4.0),(30,3.6),(38,2.8),(46,1.6),(54,.6),(62,0)]); P[:,2]+=top*sm(98,122,z)*sm(66,48,y)
         # belly: athletic, rising to the flank
         P[:,2]+=pr(y,[(-44,0),(-34,2.4),(-22,2.6),(-8,1.9),(8,1.2),(22,.8),(34,0)])*sm(98,80,z)*sm(-46,-34,y)*sm(38,30,y)
         # width: less barrel and hip, fuller loin
-        fx=pr(y,[(-76,.95),(-62,.88),(-48,.87),(-34,.92),(-20,1.02),(-8,.98),(8,.95),(24,.95),(40,.94),(56,.93),(66,.95)]); P[:,0]*=1+(fx-1)*sm(64,86,z)*sm(74,60,y)
+        fx=pr(y,[(-76,.95),(-62,.85),(-48,.84),(-34,.90),(-20,1.02),(-8,.98),(8,.95),(24,.95),(40,.94),(56,.93),(66,.95)]); P[:,0]*=1+(fx-1)*sm(64,86,z)*sm(74,60,y)
         # quarters: point of buttock up high, then a clean sweep down to the gaskin
-        b=sm(-52,-70,y); P[:,1]+=b*(4.2*G(z,86,11)-1.3*G(z,110,8)-1.0*G(z,69,6)); P[:,0]*=1-.07*sm(-45,-60,y)*G(z,82,10)
+        b=sm(-52,-70,y); P[:,1]+=b*(6.0*G(z,88,13)-1.2*G(z,111,7)-2.6*G(z,67,8)); P[:,0]*=1-.07*sm(-45,-60,y)*G(z,82,10)
         # neck: arched crest, slim throat, cleaner underline
-        q=P[:,1:]-N0; a=q@AX; h=q@NO; nk=sm(4,22,a)*sm(64,50,a)*sm(38,52,y+.35*(z-120)); up=sm(4,26,h); dn=sm(2,-12,h)
+        q=P[:,1:]-N0; a=q@AX; h=q@NO; nk=sm(0,34,a)*sm(64,50,a)*sm(38,52,y+.35*(z-120)); up=sm(4,26,h); dn=sm(2,-12,h)
         P[:,1:]+=(nk*(up*(.6+2.6*G(a,33,17))+dn*(2.4*G(a,26,16))))[:,None]*NO; P[:,0]*=1-nk*(.10+.05*G(a,44,12))
         # chest: shallower and softer between the forelegs
         P[:,1]-=1.8*G(z,84,10)*sm(44,58,y)*sm(98,90,z)
@@ -44,7 +44,7 @@ class Warp:
         e=sm(158.5,163,z)*(y>90); sg=np.sign(x); P[:,0]-=e*(abs(x)-7.0)*sg*.12
         return P
 CHAIN={'HorseNeck1':None,'HorseNeck2':'HorseNeck1','HorseNeck3':'HorseNeck2','HorseNeck4':'HorseNeck3','HorseScull':'HorseNeck4','HorseJaw':'HorseScull','HorseLowerLip':'HorseJaw','HorseFrontLip':'HorseScull','HorseL_UpperLip':'HorseScull','HorseR_UpperLip':'HorseScull','HorseLEar':'HorseScull','HorseREar':'HorseScull','HorseL_Eyelid':'HorseScull','HorseR_Eyelid':'HorseScull','HorseMane_Upper01':'HorseNeck4','HorseMane_Upper02':'HorseMane_Upper01','HorseMane_Lower01':'HorseNeck3','HorseMane_Lower02':'HorseMane_Lower01','HorseTail1':None,'HorseTail2':'HorseTail1','HorseTail3':'HorseTail2','HorseTail4':'HorseTail3'}
-STANCE={'HorseNeck1':(9,0),'HorseNeck2':(8,3),'HorseNeck3':(5,4),'HorseNeck4':(0,5),'HorseScull':(-44,8),'HorseJaw':(27,0),'HorseTail1':(42,0),'HorseTail2':(26,0),'HorseTail3':(13,0),'HorseTail4':(5,0)}
+STANCE={'HorseNeck1':(5,0),'HorseNeck2':(8,3),'HorseNeck3':(8,4),'HorseNeck4':(3,5),'HorseScull':(-46,8),'HorseJaw':(17.5,0),'HorseTail1':(42,0),'HorseTail2':(26,0),'HorseTail3':(13,0),'HorseTail4':(5,0)}
 def stance(arm,S=STANCE):
     # the imported bones are not linked to each other, so carry each turn down the chain by hand
     from mathutils import Matrix as M; import math; D={}

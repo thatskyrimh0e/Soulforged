@@ -20,12 +20,12 @@ def tube(M,P,N,hw,ht,U0,W,mat,sides=8,closed=False,shade=None,ulen=.10,uw=.75):
             q=2*math.pi*j/sides; c,d=math.cos(q),math.sin(q); r.append(P[i]+s*w*c+u*h*math.copysign(abs(d)**.85,d))
         rows.append(r); U.append([(U0+uw*j/sides,l*ulen) for j in range(sides+1)]); C.append([(shade[i] if shade is not None else 1)*(.42+.58*max(0,math.sin(2*math.pi*j/sides)*.6+.4)) for j in range(sides+1)])
     M.grid(rows,U,C,W,mat)
-def knot(M,c,ax,ref,R,i,rng,q=7):
-    ax=un(ax); e1=un(ref-ax*(ref@ax)); e2=np.cross(ax,e1); n=169; ph=rng.uniform(0,6.28); P=[];N=[];sh=[]; LM=1.0
+def knot(M,c,ax,ref,R,i,rng,q=7,n=169,sides=8):
+    ax=un(ax); e1=un(ref-ax*(ref@ax)); e2=np.cross(ax,e1); ph=rng.uniform(0,6.28); P=[];N=[];sh=[]; LM=1.0
     for k in range(n):
         t=6*math.pi*k/(n-1); b=q*t/3; lat=LM*math.sin(b); over=math.sin(2*b); az=t+ph+.10*math.sin(2*t+ph); r=R*(.84+.11*over); d=(e1*math.cos(az)+e2*math.sin(az))*math.cos(lat)+ax*math.sin(lat)*.84
         P.append(c+d*r); N.append(d); sh.append(.80+.20*over)
-    tube(M,P,N,R*.315,R*.19,rng.uniform(0,.75),(i,1.),0,sides=8,closed=True,shade=sh)
+    tube(M,P,N,R*.315,R*.19,rng.uniform(0,.75),(i,1.),0,sides=sides,closed=True,shade=sh)
     rows=[];U=[];C=[]   # dark heart, so no daylight shows through the weave
     for a in range(7):
         la=-math.pi/2+math.pi*a/6; rows.append([c+((e1*math.cos(z)+e2*math.sin(z))*math.cos(la)+ax*math.sin(la)*.84)*R*.84 for z in np.linspace(0,2*math.pi,11)]); U.append([(.05+.02*z,.1*a) for z in range(11)]); C.append([.22]*11)
@@ -35,12 +35,12 @@ def knot(M,c,ax,ref,R,i,rng,q=7):
     for k in range(11): la=1.62-2.1*k/10; d=d0*math.cos(la)+ax*math.sin(la)*.94; Q.append(c+d*R*(1.0+.05*math.sin(math.pi*k/10)-.22*max(0,(k-7)/3))); NN.append(d)
 def foot_frame(S,x,y,h=.6):
     p,_=S(x,y); a,_=S(x,y+h); b,_=S(x,y-h); t=un(a-b); l,_=S(x+.5,y); r_,_=S(x-.5,y); s=un(l-r_); n=un(np.cross(s,t)); n=n if n[2]>0 else -n; return p,t,s,n
-def make(S,feet,seed=4):
+def make(S,feet,seed=4,lite=False):
     # feet: (y, radius, half length of crest it gathers toward the withers, toward the ears, lean to the right)
     M=Mesh(); rng=np.random.default_rng(seed); info=[]
     for i,(y,R,lb,lf,lean) in enumerate(feet):
         p,t,s,n=foot_frame(S,0,y); R*=rng.uniform(.96,1.04); ax=un(n+s*lean+t*rng.uniform(-.16,.16)); nk=R*.50; c=p+ax*(R*.80); info.append((p,c,R))
-        NS,NL=56,9; rows=[];U=[];C=[]; top=p+ax*R*.30; jit=rng.normal(0,1,NS); jit[0]=0; jag=rng.uniform(.90,1.06,NS)
+        NS,NL=(26,6) if lite else (56,9); rows=[];U=[];C=[]; top=p+ax*R*.30; jit=rng.normal(0,1,NS); jit[0]=0; jag=rng.uniform(.90,1.06,NS)
         for k in range(NL):
             u=k/(NL-1); r=[];cc=[]
             for j in range(NS+1):
@@ -49,10 +49,10 @@ def make(S,feet,seed=4):
                 f=p+(g-p)*(1-e); gg,nn=S(f[0]*0+ex*(1-e),y+ey*t[1]*(1-e)); on=gg+nn*(.05+.34*math.sin(math.pi*min(1,u*1.15))*R/2); w=u**2.6; q3=on*(1-w)+ring*w; q3=q3+n*.035*jit[J]*math.sin(math.pi*u)*R/2; r.append(q3); cc.append((.34+.20*u+.05*jit[J])*(1 if u<.9 else .5))
             rows.append(r); U.append([(j/NS*3.,.02+u*.9) for j in range(NS+1)]); C.append([max(.15,x) for x in cc])
         M.grid(rows,U,C,(i,[min(1,(k/(NL-1))*1.1) for k in range(NL)]),2,flip=True)
-        for z in(-.10,.06,.20):   # waxed thread
+        for z in((.05,) if lite else (-.10,.06,.20)):   # waxed thread
             PP=[top+ax*z*R*.5+(s*math.cos(a)+t*math.sin(a))*nk*1.10 for a in np.linspace(0,2*math.pi,15)]; tube(M,PP,[ax]*15,.065*R/2,.065*R/2,0,(i,1.),1,sides=5,closed=True)
-        knot(M,c,ax,s,R,i,rng)
-        for _ in range(9):   # a few loose hairs
+        knot(M,c,ax,s,R,i,rng,n=91 if lite else 169,sides=5 if lite else 8)
+        for _ in range(5 if lite else 9):   # a few loose hairs
             q=rng.uniform(0,6.28); ey=math.sin(q)*(lf if math.sin(q)>0 else lb)*rng.uniform(.3,.9); g,gn=S(math.cos(q)*R*.4,y+ey*t[1]); d=un(gn+t*rng.uniform(-.6,.6)+s*rng.uniform(-.5,.5)); ln=rng.uniform(.35,.8)*R*.55; PP=[g+d*ln*k/3-n*.10*ln*(k/3)**2 for k in range(4)]; side=un(np.cross(d,rng.normal(0,1,3))); M.grid([[x-side*.022*(1-k/3.3),x+side*.022*(1-k/3.3)] for k,x in enumerate(PP)],[[(.1,.2*k),(.13,.2*k)] for k in range(4)],[[.9,.9]]*4,(i,.4),0)
     return dict(v=A(M.v),f=M.f,uv=M.uv,c=A(M.c),w=M.w,m=M.m,info=info)
 def spacing(y0,y1,S,n,R0,R1):   # even steps along the crest, a little closer together toward the ears
