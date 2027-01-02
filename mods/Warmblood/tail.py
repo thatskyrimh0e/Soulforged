@@ -22,7 +22,7 @@ def make(seed=5,n=120,root=(0.,-63.5,117.5),L=116):
             for j in(-1,0,1): z=q+j*W/max(rr,2.2)*.95; row.append(axis(s)+np.array((math.cos(z)*.85,0,math.sin(z)))*rr*(1+(0.03 if j==0 else 0))+np.array((.5*math.sin(4*t+ph)*t,0,.4*math.sin(5*t+ph*2)*t)))
             rows.append(row); U.append([(u0+(j+1)/2/6*.98+.002,1-t) for j in(-1,0,1)]); C.append([.55+.45*lay]*3)
         add(rows,U,C)
-    return dict(v=np.array(v),f=f,uv=uv,c=np.array(c),w=w)
+    return dict(v=np.array(v),f=f,uv=uv,c=np.array(c),w=w,m=[0]*len(f))
 def hair(W=1024,H=1024,seed=8):
     r=np.random.default_rng(seed); x=np.arange(W)/W; y=(np.arange(H)+.5)/H; B=np.zeros((H,W)); 
     for k,a in((48,.6),(130,1.),(330,.9)):
