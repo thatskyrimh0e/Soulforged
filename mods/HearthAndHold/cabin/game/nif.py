@@ -3,7 +3,7 @@ from scipy.spatial import ConvexHull
 U=87.5; HK=69.99125   # one cabin metre in game units; game units per physics metre
 p=struct.pack; f4=lambda *a:p('<%df'%len(a),*a)
 TP='textures\\hearthhold\\cabin\\'
-GL={'gem':(150,2.6),'copper':(110,2.0),'glaze':(120,1.4),'apple':(90,.9),'stew':(90,1.0),'clay':(30,.35),'bread':(20,.2),'cheese':(40,.4),'herb_t':(20,.15),'lav_t':(20,.15),'water':(190,2.6),'wax':(40,.5),'silvercloth':(50,.6),'silver':(110,2.2),**{k:(20,.15) for k in('linen','knit','woolblue','woolrust','bark','furcream','furbrown','furgrey','furcream_t','furbrown_t','furgrey_t')},'stumptop':(60,.5),'metal':(60,.8),'glass':(150,1.5),'floor':(70,.7),'snow':(20,.25),'iron':(60,.9),'tile':(45,.5)}
+GL={'pondice':(160,2.2),'leafy':(40,.5),'gem':(150,2.6),'copper':(110,2.0),'glaze':(120,1.4),'apple':(90,.9),'stew':(90,1.0),'clay':(30,.35),'bread':(20,.2),'cheese':(40,.4),'herb_t':(20,.15),'lav_t':(20,.15),'water':(190,2.6),'wax':(40,.5),'silvercloth':(50,.6),'silver':(110,2.2),**{k:(20,.15) for k in('linen','knit','woolblue','woolrust','bark','furcream','furbrown','furgrey','furcream_t','furbrown_t','furgrey_t')},'stumptop':(60,.5),'metal':(60,.8),'glass':(150,1.5),'floor':(70,.7),'snow':(20,.25),'iron':(60,.9),'tile':(45,.5)}
 def write(path,name,parts,hulls,sse=True):
     S=[];B=[]
     def st(s):

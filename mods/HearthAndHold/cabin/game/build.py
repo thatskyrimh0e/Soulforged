@@ -10,7 +10,7 @@ S=1.25; H=10.5
 GRP=['x']; PIECES={}; REAL=[False]
 def grp(n,real=False): GRP[0]=n; REAL[0]=real
 MATMAP={'strawb':'straw','straw2':'straw','brown':'leather','steel':'iron','chairdk':'logdk','ice':'glass','beam':'log','beamdk':'logdk','deckside':'deck','stonebk':'rock','stonecap':'rock','tile':'rock','door':'cabdoor','chair':'deck','poolbed':'rock','hide':'leather'}
-SCALE={**{k:(.35,.35) for k in('bread','apple','cheese','clay','glaze','copper','stew')},'wax':(.4,.4),'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
+SCALE={'leafy':(.3,.3),**{k:(.35,.35) for k in('bread','apple','cheese','clay','glaze','copper','stew')},'wax':(.4,.4),'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
 def put(m,vs,fs,uv,smooth=False,norm=False):
     if m in('fire','flame','bulb'): return
     m=MATMAP.get(m,m); sx,sy=(1,1) if norm else SCALE.get(m,(1,1)); P=PIECES.setdefault((GRP[0],m),[])

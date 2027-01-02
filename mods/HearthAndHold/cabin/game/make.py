@@ -1,7 +1,7 @@
 # meshes + plugin
 import pickle,os,struct,math,numpy as np,sys
 from nif import write,U; from solid import C; from place import PLACE,FSOLID; from solid2 import UC,UPLACE,UF
-M=pickle.load(open('meshes.pkl','rb')); FU=pickle.load(open('furn.pkl','rb')); UN=pickle.load(open('under.pkl','rb')); SHELL=set(M); M={**M,**FU,**UN}; C={**C,**FSOLID,**UC,**UF}; D='out/meshes/hearthhold/cabin/'; os.makedirs(D,exist_ok=True); os.makedirs('chk',exist_ok=True); BN={}
+M=pickle.load(open('meshes.pkl','rb')); FU=pickle.load(open('furn.pkl','rb')); UN=pickle.load(open('under.pkl','rb')); UN.update(pickle.load(open('yard.pkl','rb'))); SHELL=set(M); M={**M,**FU,**UN}; C={**C,**FSOLID,**UC,**UF}; D='out/meshes/hearthhold/cabin/'; os.makedirs(D,exist_ok=True); os.makedirs('chk',exist_ok=True); BN={}
 assert not set(C)-set(M),set(C)-set(M)
 for g,L in M.items():
     n=write(D+g+'.nif','HH_'+g,L,C.get(g)); C.get(g) and write('chk/'+g+'.nif','HH_'+g,L,C[g],False); A=np.concatenate([x[1][:,:3] for x in L])*U; BN[g]=[math.floor(v) for v in A.min(0)]+[math.ceil(v) for v in A.max(0)]; print(g,n//1024,'KB',len(C.get(g,[])),'solids')
@@ -24,7 +24,7 @@ R=2; cells={}
 def ref(base,x,y,zz,rz=0,extra=b''): cells.setdefault((math.floor(x/4096),math.floor(y/4096)),[]).append(rec(b'REFR',fid(),sub(b'NAME',p('<I',base))+extra+sub(b'DATA',p('<6f',x,y,zz,0,0,rz))))
 for g in M: g in SHELL and ref(st[g],OX,OY,0)
 for g,q,a in PLACE: g!='bookcase' and ref(st[g],OX+q[0]*U,OY+q[1]*U,q[2]*U,-a)
-for b_,x,y,h in((warm,-3.6,-2.05,1.5),(warm,0,-2.5,4.6),(warm,-1.3,4.0,2.2),(warm,3.2,5.75,.95),(cool,0,4.3,5.6),(warm,-8.2,10.1,2.0),(cool,-4.2,10.3,2.2),(warm,-12.2,10.3,2.3),(cool,0,-9,2.6),(warm,-4.9,-15.4,.7),(cool,3.3,-5.3,1.7)): ref(b_,OX+x*U,OY+y*U,h*U)
+for b_,x,y,h in((warm,-3.6,-2.05,1.5),(warm,0,-2.5,4.6),(warm,-1.3,4.0,2.2),(warm,3.2,5.75,.95),(cool,0,4.3,5.6),(warm,-8.2,10.1,2.0),(cool,-4.2,10.3,2.2),(warm,-12.2,10.3,2.3),(cool,0,-9,2.6),(warm,-4.9,-15.4,.7),(cool,3.3,-5.3,1.7),(warm,-11.2,.8,2.3),(small,-11.2,3.6,2.3),(warm,1.6,10.2,1.7),(cool,-13.6,-7.6,1.0),(cool,-13.6,-13.6,1.0),(cool,-9.6,-10.6,1.0),(small,12.5,12.2,3.7),(small,-4.5,19.9,.9)): ref(b_,OX+x*U,OY+y*U,h*U)
 ref(0x32,OX,OY-14.5*U,-GZ+4)   # where "coc" drops you: on the snow facing the door
 def height(x,y):   # flat by the house, rolling snow further off
     if abs((x-OX)/U+12.435)<.8 and abs((y-OY)/U-10.47)<.8: return -4*U   # hollow under the sunken bath
