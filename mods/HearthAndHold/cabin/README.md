@@ -11,5 +11,11 @@
 
 Needs `bpy`, `numpy`, `scipy`, `Pillow`, `etcpak`, `texture2ddecoder` and `PyFFI`.
 
-The plugin is a small flat test area (`coc HearthHoldCabin`). It has not been tried in the game yet. The real place will be the forest near Dawnstar.
-The ground under the bath must be hollowed out wherever the cabin goes, because the pool is lower than the snow.
+The house stands in Skyrim's own world, in the forest near Dawnstar (cell 4,20), with no loading screen. Only the hideout is a separate room.
+
+- `site_.py`: levels the ground, digs the pond, picks which trees go and where new ones grow. It needs the original ground and walking map of that cell in `../land/land.pkl`. That is game data, so it is not in this repository.
+- `works.py`: what you can sit on, sleep in, craft at and open.
+- `nav.py`: the walking maps for followers.
+- Wood, stone, snow and dirt use Skyrim's own textures. They are only pointed at, not included.
+
+Version 0.20 has passed the checks above but has not been tried in the game yet.
