@@ -280,7 +280,7 @@ def skin(z,a,o=None):
 for i_,z in enumerate(zs): sh.append([skin(z,2*math.pi*j/48,.10 if i_==0 else None) for j in range(49)])
 # the shoe: drawn from its side view, a back/under line and a front/top line, with a width at each step
 LS=A(sh[-1]); bk,fr=LS[36],LS[12]; c0=(LS[0]+LS[24])/2; w0=np.linalg.norm(LS[0]-LS[24])/2; b_,f_=bk[1],fr[1]; OUT=math.tan(D(9))
-SIDE=[((0,12.2),(0,12.2),w0),((.15,10.3),(.05,10.5),w0*.95),((-.05,8.3),(.35,8.7),w0*.97),((-.55,6.0),(.8,7.1),w0*1.0),((-.9,3.9),(1.35,5.6),w0*1.02),((-.85,2.1),(1.85,4.3),w0*1.02),((-.2,1.05),(2.35,3.1),w0*1.01),((1.5,.45),(2.9,1.9),w0*.99),((3.6,-.9),(3.5,.7),w0*.98),((5.8,-2.9),(4.2,-.6),w0*1.03),((7.9,-4.75),(5.0,-1.8),w0*1.12),((9.9,-5.85),(5.9,-2.8),w0*1.18),((11.9,-6.1),(6.9,-3.6),w0*1.12),((13.5,-6.08),(7.9,-4.2),w0*.94),((14.7,-5.98),(8.8,-4.75),w0*.68),((15.4,-5.85),(9.5,-5.25),w0*.38),((15.62,-5.65),(15.6+b_-f_,-5.6),.02)]
+SIDE=[((0,12.2),(0,12.2),w0),((.15,10.3),(.05,10.5),w0*.95),((-.05,8.3),(.3,8.7),w0*.97),((-.55,6.0),(.7,7.1),w0),((-.9,3.9),(1.1,5.6),w0*1.02),((-.85,2.1),(1.45,4.1),w0*1.02),((-.2,1.0),(1.75,2.7),w0*1.01),((1.4,.3),(1.95,1.25),w0*.98),((3.1,-1.4),(2.35,-.35),w0*.95),((4.8,-4.1),(2.9,-2.2),w0*.99),((6.4,-6.9),(3.5,-4.1),w0*1.08),((8.0,-9.3),(4.3,-5.95),w0*1.16),((9.9,-10.45),(5.4,-7.45),w0*1.12),((12.0,-10.55),(6.7,-8.5),w0*.97),((13.7,-10.55),(8.0,-9.2),w0*.74),((15.0,-10.52),(9.2,-9.75),w0*.44),((15.5,-10.4),(15.5+b_-f_,-10.3),.02)]
 ks_=np.arange(len(SIDE)); cB=PchipInterpolator(ks_,A([(b_+q[0][0],q[0][1]) for q in SIDE])); cF=PchipInterpolator(ks_,A([(f_+q[1][0],q[1][1]) for q in SIDE])); cW=PchipInterpolator(ks_,[q[2] for q in SIDE]); NF=52; ts=np.r_[np.linspace(0,14,42),np.linspace(14.2,16,NF-42)]
 gB,gF,gW=[g1(f(np.linspace(0,16,321)),5,axis=0,mode='nearest') for f in(cB,cF,cW)]; at=lambda G,t:A([np.interp(t,np.linspace(0,16,321),G[:,c]) for c in range(G.shape[1])]) if G.ndim>1 else np.interp(t,np.linspace(0,16,321),G)
 CXL=lambda y:c0[0]+(y-c0[1])*OUT
@@ -335,19 +335,19 @@ for s in(1,-1):
 p_,n_=onft(KT(1.5),12,.42); F=Fr(p_,n_); tube('lace',[F(-.35,0,.1),F(0,.2,.25),F(.35,0,.1),F(0,-.2,.2)],.16,5,closed=True)
 for s in(1,-1): tube('lace',curl([F(s*x,y,z) for x,y,z in((0,0,.1),(1.0,.9,.5),(2.3,1.0,.7),(2.7,.2,.7),(1.9,-.5,.5),(.8,-.3,.3),(0,0,.15))],20),.12,5); tube('lace',[F(s*x,y,z) for x,y,z in((0,0,.1),(.7,-1.0,.5),(1.0,-2.4,.5),(1.35,-3.9,.35))],.11,5); tube('silver',[F(s*1.33,-3.8,.36),F(s*1.48,-4.5,.33)],.13,6)
 # thin sole with a small welt, following the under line
-P=[];U=[];K=[]; T_s=np.r_[np.linspace(5.75,15,35),np.linspace(15.1,15.75,7)]
+P=[];U=[];K=[]; T_s=np.r_[np.linspace(5.75,15,35),np.linspace(15.1,15.9,8)]
 for t in T_s:
-    q=at(gB,t); d_=at(gB,min(t+.15,16))-at(gB,t-.15); d_=d_/np.linalg.norm(d_); n_=A((d_[1],-d_[0])); n_=n_ if n_[1]<0 else -n_; w=(at(gW,t) if t<15 else float(cW(t))); e=smo(8,11,t); w=w*(.86+.12*e)+.05; w*=math.sqrt(max(.12,1-max(0,(6.9-t)/1.25)**2)) if t<6.9 else 1; th=.30+.16*e; r_=[]
-    for u,d in((-.8,-.34),(-.96,-.26),(-1.03,-.06),(-1.03,.08),(-.98,.14),(-.97,th),(-.5,th+.02),(.5,th+.02),(.97,th),(.98,.14),(1.03,.08),(1.03,-.06),(.96,-.26),(.8,-.34)): p_=q+n_*(d-(.26*smo(12.8,15.3,t) if d<.1 else .12*smo(12.8,15.3,t))); y_=p_[0]+.12*(t>15.9); r_.append(A((CXL(y_)+u*w,y_,p_[1])))
+    q=at(gB,t); d_=at(gB,min(t+.15,16))-at(gB,t-.15); d_=d_/np.linalg.norm(d_); n_=A((d_[1],-d_[0])); n_=n_ if n_[1]<0 else -n_; w=(at(gW,t) if t<15 else float(cW(t))); e=smo(8,11,t); w=w*(.86+.12*e)+.05; w*=math.sqrt(max(.12,1-max(0,(6.9-t)/1.25)**2)) if t<6.9 else 1; th=.34+.30*e; r_=[]
+    for u,d in((-.8,-.34),(-.96,-.26),(-1.03,-.06),(-1.03,.08),(-.98,.14),(-.97,th),(-.5,th+.02),(.5,th+.02),(.97,th),(.98,.14),(1.03,.08),(1.03,-.06),(.96,-.26),(.8,-.34)): p_=q+n_*(d-(.10*smo(12.8,15.3,t) if d<.1 else 0)); y_=p_[0]+.12*(t>15.9); r_.append(A((CXL(y_)+u*w,y_,p_[1])))
     P.append(r_); U.append([(t*.5,.06*c) for c in range(14)]); K.append([.5,.6,.8,.9,.7,.9,.55,.55,.9,.7,.9,.8,.6,.5])
 GROUND=min(q[2] for r in P for q in r); P=[[sum(P[0])/14]*14]+P+[[sum(P[-1])/14]*14]; U=[U[0]]+U+[U[-1]]; K=[K[0]]+K+[K[-1]]; grid('gloss',P,U,K,flip=False)
-R=[];U=[]; ya,yb=b_-.45,b_+2.3
+R=[];U=[]; ya,yb=b_-.42,b_+3.0
 for t in(0,.05,.12,.22,.36,.52,.70,.86,.95,1.0):   # heel: cups the seat, then tapers to a small squared foot
-    f=(1-smo(0,.62,t))**1.3; rx=.62+(w0*.80-.62)*f+.05*(t>.9); y0,y1=b_+.22+(ya-b_-.22)*f,b_+1.62+(yb-b_-1.62)*f; row=[]
+    f=(1-smo(0,.75,t)); rx=w0*(.70+.14*f); y0,y1=b_-.05+(ya-b_+.05)*f,b_+2.75+(yb-b_-2.75)*f; row=[]
     for q in np.linspace(0,2*math.pi,25):
-        c,n_=math.cos(q),math.sin(q); y_=(y0+y1)/2+(y1-y0)/2*math.copysign(abs(n_)**.7,n_); top=float(np.interp(y_,gB[105:181,0],gB[105:181,1]))-.02; row.append(A((CXL(y_)+rx*math.copysign(abs(c)**.7,c),y_,top*(1-t)+GROUND*t)))
+        c,n_=math.cos(q),math.sin(q); y_=(y0+y1)/2+(y1-y0)/2*math.copysign(abs(n_)**(.42+.4*f),n_); top=float(np.interp(y_,gB[105:181,0],gB[105:181,1]))-.02; row.append(A((CXL(y_)+rx*math.copysign(abs(c)**(.42+.4*f),c),y_,top*(1-t)+GROUND*t)))
     R.append(row); U.append([(q/24,t*.7) for q in range(25)])
-R.append([A(R[-1][:-1]).mean(0)]*25); U.append(U[-1]); grid('gloss',R,U,[[.9]*25]*10+[[.5]*25],flip=True)
+R.append([A(R[-1][:-1]).mean(0)]*25); U.append(U[-1]); grid('blk',R,[[(u*1.4,v*1.3) for u,v in q] for q in U],[[.92]*25]*10+[[.5]*25],flip=True)
 META_H=-GROUND; TAG[0]=''
 for (g,m),V in list(P_.items()):   # the other foot
     if g=='boots':
