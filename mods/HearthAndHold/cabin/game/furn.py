@@ -310,6 +310,76 @@ for i in range(6): plate((-.02,-.15,.023+i*.012),'glaze',.12)
 for i,(x,k,s_,m) in enumerate(((-.90,'b',1,'glaze'),(-.78,'b',.9,'glaze'),(-.20,'j',1.05,'glaze'),(.0,'j',.85,'clay'),(.18,'j',1,'clay'),(.92,'b',1.1,'clay'))): (jar if k=='j' else bott)(x,.40,s_,m)
 for x,m in((-.52,'herb_t'),(.55,'lav_t')): lathe('clay',(x,-.15,.423),[(0,0),(.05,0),(.072,.11),(.078,.11),(.078,.13),(.066,.13),(.062,.11),(0,.105)],16); cards(m,(x,-.15,.52),12,.22,.13,.75,40+int(x*10),False)
 for i in range(3): mug((.72-.13*i,-.15,.423)) if i!=1 else None
+# ---- cozy batch
+grp('fire_pit',True); n=15
+for k in range(3):
+    for i in range(n): a=6.2831853*(i+.5*(k%2))/n; ball('stone',(.92*math.cos(a),.92*math.sin(a),.09+k*.155),(.215,.16,.105),9,6,.3,.5,rz(a+1.5708))
+lathe('soot',(0,0,0),[(.80,.40),(.78,.10),(.3,.07),(0,.08)],20)
+for i in range(7): a=6.2831853*i/7+R(-.15,.15); log('logdk',(.50*math.cos(a),.50*math.sin(a),.12),(.07*math.cos(a+.5),.07*math.sin(a+.5),.66),R(.045,.062),9,3)
+for i in range(40): a=R(0,6.28); r=.42*math.sqrt(R(0,1)); ball('glow' if i%4==0 else 'soot',(r*math.cos(a),r*math.sin(a),.11),(R(.02,.045),R(.02,.045),.022),6,4,.3)
+for i in range(5): a=i*1.25+.3; ball('snow',(.95*math.cos(a),.95*math.sin(a),.50),(.16,.11,.03),9,4,.5,1,rz(a+1.57))
+grp('log_seat'); log('log',(-.95,0,.27),(.95,0,.27),.20,14,5,.05); [log('logdk',(x,-.22,.05),(x,.22,.05),.075,9,2) for x in(-.6,.6)]
+fur('furbrown',drape((.08,0,0),I,.10,.14,.465),.52,.36,.075,.80,.10,seed=51)
+grp('log_seat_grey'); log('log',(-.80,0,.26),(.80,0,.26),.19,14,5,.05); [log('logdk',(x,-.21,.05),(x,.21,.05),.07,9,2) for x in(-.5,.5)]
+fur('furgrey',drape((-.05,0,0),I,.10,.14,.445),.48,.34,.075,.80,.10,seed=57)
+def books(x0,x1,y,z,hmax,g,m_=('leather','woolblue','woolrust','glaze','deck','soot')):
+    x=x0
+    while x<x1-.02:
+        w=g.uniform(.022,.052); h=g.uniform(.68,1.0)*hmax; d=g.uniform(.15,.19)
+        if x+w>x1: break
+        if g.random()<.07: x+=g.uniform(.03,.09); continue
+        t=g.uniform(-.10,.10) if g.random()<.12 else 0; m=g.choice(m_); M=ry(t); c=V((x+w/2,y-d/2,z+h/2+abs(t)*.01)); box(m,c,(w*.94,d,h),M); box('linen',c+V((0,.004,.002)),(w*.72,d*.985,h*.985+.004),M)
+        for q in(-.34,.30): box('cheese',c+M@V((0,-d/2-.001,q*h)),(w*.95,.003,.006),M)
+        x+=w
+def case(W_,H_,sh,seed,D_=.30):   # bookcase, back at y=0
+    g=random.Random(seed)
+    for s_ in(-1,1): box('logdk',(s_*(W_/2-.03),-D_/2,H_/2),(.06,D_,H_))
+    box('deck',(0,-.012,H_/2),(W_-.08,.02,H_-.04)); box('logdk',(0,-D_/2-.01,H_+.02),(W_+.10,D_+.06,.06)); box('logdk',(0,-D_/2+.02,.05),(W_-.1,D_-.04,.10))
+    for i in range(sh):
+        z=.11+i*(H_-.14)/sh; box('deck',(0,-D_/2,z),(W_-.1,D_-.01,.035)); z+=.018; h=(H_-.14)/sh-.07; a,b=-W_/2+.07,W_/2-.07; k=g.uniform(.45,.75)*(b-a)+a
+        if i%2: books(a,k,-.03,z,h,g); xs=k+.02; lo=True
+        else: books(k-.3*(b-a),b,-.03,z,h,g); xs=a; lo=False
+        xm=(k+.02+b)/2 if lo else (a+k-.3*(b-a))/2; room=(b-k) if lo else (k-.3*(b-a)-a)
+        if room>.16:
+            c=g.randrange(3)
+            if c==0: [box(('leather','woolblue','glaze')[q],(xm,-.14,z+.018+q*.036),(.20,.15,.034),rz(g.uniform(-.25,.25))) for q in range(3)]
+            elif c==1: lathe('glaze',(xm,-.14,z),[(0,0),(.04,0),(.062,.05),(.055,.10),(.03,.14),(.036,.155),(.03,.155)],14); cards('lav_t',(xm,-.14,z+.13),6,min(.20,h-.15),.10,.45,seed+i,False)
+            else: log('wax',(xm,-.14,z),(xm,-.14,z+.10),.03,10,1,.05,cap='wax'); ball('glow',(xm,-.14,z+.13),(.009,.009,.026),7,6)
+grp('bookcase'); case(1.45,2.05,5,61)
+grp('window_seat')   # fits under a front window; its back is at y=0 and it faces +y (into the room)
+box('logdk',(0,.34,.16),(2.36,.62,.30)); box('deck',(0,.35,.325),(2.44,.70,.04))
+for i in range(4): x=-.87+i*.58; box('plank',(x,.655,.165),(.50,.02,.22)); box('iron',(x,.672,.165),(.09,.012,.016)) 
+cush('linen',(0,.35,.395),(1.18,.325,.055),I,.16,.5,n=44,k=10,wr=.008,pipe='linen')
+for x,m,sz,a,y in((-.98,'knit',.23,1.35,.33),(-.77,'woolblue',.19,1.15,.45),(.99,'linen',.24,-1.35,.34),(.79,'woolrust',.19,-1.2,.22)): cush(m,(x,y,.445+sz*.95),(sz,.09,sz),rz(a)@rx(-.28),.95,.50,wr=.012,n=26,k=12)
+fur('furcream',drape((.10,.36,0),I,.27,.09,.458),.50,.52,.08,.8,.08,seed=63)
+bk=V((-.28,.34,.462)); [box('leather',bk+V((s_*.075,0,.004)),(.15,.20,.008),ry(-s_*.10)) for s_ in(-1,1)]; [cush('linen',bk+V((s_*.070,0,.017)),(.068,.094,.009),ry(-s_*.06),.15,.4,n=16,k=6,wr=0) for s_ in(-1,1)]
+grp('armchair')
+for x in(-.50,.50):
+    for y in(-.44,.44): log('log',(x,y,0),(x,y,(.62 if y<0 else 1.06)),.07); ball('logend',(x,y,(.62 if y<0 else 1.06)),(.067,.067,.03),12,6)
+    log('log',(x,-.55,.57),(x,.5,.57),.065); log('log',(x,-.44,.16),(x,.44,.16),.055)
+for y in(-.44,.44): log('log',(-.55,y,.16),(.55,y,.16),.06)
+log('log',(-.57,.47,.98),(.57,.47,.98),.06); box('plank',(0,0,.2),(.94,.82,.05)); box('linen',(0,.43,.56),(.94,.05,.76))
+cush('linen',(0,-.05,.318),(.425,.45,.105),I,.30,.62,wr=.010,puff=.22,pipe='linen'); cush('linen',(0,.285,.70),(.42,.12,.31),rx(-.2),.42,.55,wr=.014)
+def back(a,b):   # a fur thrown over the chair back and down the seat
+    L_=b+.62
+    if L_<.44: p,n=(a,-.42+L_,.435+.012*math.sin(a*9)),(0,0,1)
+    elif L_<.60: t=(L_-.44)/.16*1.35; p,n=(a,.02+.10*math.sin(t),.435+.10*(1-math.cos(t))),(0,-math.sin(t),math.cos(t))
+    else: q=L_-.60; p,n=(a,.118+q*.20,.513+q*.96),(0,-.98,.2)
+    return p,n
+fur('furgrey',back,.33,.62,.075,.72,.07,seed=71)
+grp('pet_bed')
+for k in range(5):
+    r=.44+.018*k; tube('straw',[(r*math.cos(6.2831853*i/36),r*math.sin(6.2831853*i/36)*.88,.03+k*.042+(.05 if abs(i-27)>5 else -.006*k)*(k>1)) for i in range(37)],.027,7)
+cush('linen',(0,0,.06),(.41,.36,.05),I,.95,.6,n=28,k=8,wr=.01); fur('furcream',lambda a,b:((a,b,.105-.25*(a*a+b*b)*-.3),(0,0,1)),.37,.32,.06,.95,.03,seg=36,seed=81)
+tube('straw2' if 0 else 'linen',[(.56,.16,.03),(.62,.14,.035),(.68,.15,.03)],.018); [ball('linen',(x,y,.03),(.028,.024,.022),8,6,.1) for x,y in((.545,.175),(.55,.145),(.695,.17),(.69,.13))]   # a bone
+grp('music')   # lute on the wall, drum and flute below; back at y=0
+z=1.55; cush('deck',(0,-.055,z),(.165,.07,.215),I,.9,.85,n=26,k=14,wr=0); vs=[(.155*math.cos(t)*(1-.10*max(0,math.sin(t))),-.122,z+.205*math.sin(t)) for t in[6.2831853*i/28 for i in range(28)]]
+lathe('soot',(0,0,0),[(0,0),(.036,0)],16); P_=PIECES[GRP[0],'soot'][-1]; P_[0][:]=[(x,-.128,z+.04+y) for x,y,_ in P_[0]]; P_[1][:]=[f[::1] for f in P_[1]]
+box('logdk',(0,-.085,z+.40),(.040,.030,.44)); box('logdk',(0,-.055,z+.655),(.060,.022,.13),rx(.5)); box('logdk',(0,-.128,z-.11),(.09,.012,.016)); [tube('silver',[(x,-.136,z-.11),(x*.8,-.108,z+.60)],.0018,4) for x in(-.015,-.005,.005,.015)]
+[log('logdk',(s_*.03,-.045,z+.62+i*.03),(s_*.075,-.045,z+.62+i*.03),.006,6,1,0) for s_ in(-1,1) for i in range(3)]; tube('iron',[(0,0,z+.50),(0,-.06,z+.49),(.03,-.10,z+.51)],.006)
+lathe('woolrust',(-.05,-.34,0),[(.20,.0),(.235,.06),(.235,.36),(.205,.42)],24); lathe('linen',(-.05,-.34,.0),[(.212,.40),(.205,.428),(0,.431)],24); [loop_h('deck',(-.05,-.34,h),.235,.016,26) for h in(.05,.38)]
+for i in range(14): a=6.2831853*i/14; b_=a+.224; tube('linen',[(-.05+.240*math.cos(a),-.34+.240*math.sin(a),.37),(-.05+.240*math.cos(b_),-.34+.240*math.sin(b_),.06),(-.05+.240*math.cos(a+.449),-.34+.240*math.sin(a+.449),.37)],.005,4)
+[(log('deck',(x-.14,-.36+q,.447),(x+.15,-.30-q,.447),.010,7,1,0),ball('linen',(x+.16,-.298-q,.452),(.022,.022,.020),8,6)) for x,q in((-.05,.03),(-.03,-.03))]
 if __name__=='__main__':
     out={}
     for g,L in EXTRA.items():
