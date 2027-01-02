@@ -28,6 +28,7 @@ for k in range(46,50): z=R[k,2:]==0; TR[k][z]=np.minimum(TR[k],TR[45])[z]
 def sm(A,s0,s1):
     from scipy.ndimage import gaussian_filter1d as g
     return g(g(A,s0,axis=0,mode='nearest'),s1,axis=1,mode='wrap')
+for k in(5,6,7): f=(k-4)/4; LR[k]=LR[4]*(1-f)+LR[8]*f; LC[k]=LC[4]*(1-f)+LC[8]*f   # body and foot meet here and the measurement has a hole: bridge it
 TR=sm(TR,.7,.6); LR=sm(LR,.7,.6); TC[:,1]=sm(TC,1,.01)[:,1]; LC=sm(LC,1,.01); TH=np.array([taut(r) for r in TR]); LH=np.array([taut(r) for r in LR]); HX=np.arange(17)*.5+.03; HQ=np.array([fill(r) for r in Hp['H'+WT]]); HR=sm(np.maximum(HQ,sm(HQ,.8,.8)),.45,.45)
 fk=[k for k in range(120,180) if (R[k,2:]>0).sum()>30]; FY=np.array([(k-140)/2+.01 for k in fk]); FC=sm(R[fk,:2],1,.01); FR=sm(np.array([outline(np.c_[fill(R[k,2:])*np.cos(an),fill(R[k,2:])*np.sin(an)],np.zeros(2)) for k in fk]),1.0,1.0)
 def samp(R,C,z0,z,a,dz=1):

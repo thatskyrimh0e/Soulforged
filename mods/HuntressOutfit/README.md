@@ -7,4 +7,4 @@ Six light-armour pieces for Skyrim SE/AE, built from code: bodice, corset with a
 - `chk.py` reads the finished files back and tests them; `pose.py` and `pview.py` bend and draw them
 - `all.sh` runs the lot
 
-**Not in this repository:** the body measurements (`nyx.pkl`, `hips.pkl`, `neck.json`). They come from a CBBE 3BA body, so check its permissions before any public release. Status: 0.2, not yet tried in game.
+**Not in this repository:** the body measurements (`nyx.pkl`, `hips.pkl`, `neck.json`). They come from a CBBE 3BA body, so check its permissions before any public release. Status: 0.3, not yet tried in game.
