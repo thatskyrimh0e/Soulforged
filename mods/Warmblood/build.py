@@ -9,7 +9,20 @@ def put(o,p): o.data.vertices.foreach_set('co',np.asarray(p,np.float32).ravel())
 import bmesh
 for o in(B,E):
     if o.data.shape_keys: o.shape_key_clear()
-bm=bmesh.new(); bm.from_mesh(B.data); n0=len(bm.verts); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.004); print('joined',n0,'->',len(bm.verts)); bm.to_mesh(B.data); bm.free()
+bm=bmesh.new(); bm.from_mesh(B.data); n0=len(bm.verts); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=.004); 
+def gaps(): return [e for e in bm.edges if e.is_boundary and all(v.co.z>12 and v.co.y<88 for v in e.verts)]   # open seams on the trunk, neck and legs (the mouth, eyes and soles are meant to be open)
+g0=len(gaps())
+for d in(.05,.2,.6,1.2):   # sew the two halves together, closest pairs first
+    vs=list({v for e in gaps() for v in e.verts})
+    if vs: bmesh.ops.remove_doubles(bm,verts=vs,dist=d)
+if gaps():
+    L=bm.loops.layers.uv.active; r=bmesh.ops.holes_fill(bm,edges=gaps(),sides=40); fs=r['faces']
+    for f in fs:
+        for l in f.loops:
+            near=[k for k in l.vert.link_loops if k.face not in fs]
+            if near: l[L].uv=near[0][L].uv
+    bmesh.ops.triangulate(bm,faces=fs)
+print('open seam edges',g0,'->',len(gaps())); print('joined',n0,'->',len(bm.verts)); bm.to_mesh(B.data); bm.free()
 p=P(B); w=shape.Warp(p); q=p.copy(); off=.18; put(B,w(p-[off,0,0])); put(E,w(P(E)-[off,0,0]))
 with bpy.context.temp_override(object=B,active_object=B,selected_objects=[B]):
     m=B.modifiers.new('Smooth','SUBSURF'); m.levels=m.render_levels=1; m.boundary_smooth='PRESERVE_CORNERS'; bpy.ops.object.modifier_move_to_index(modifier='Smooth',index=0); bpy.ops.object.modifier_apply(modifier='Smooth')
@@ -96,5 +109,6 @@ for name,feet,seed in(('Warmblood Braids',braids.spacing(34,90,S,12,2.0,1.6),4),
 print('braid triangles',tot); bpy.data.objects['Tail'].hide_render=bpy.data.objects['Tail'].hide_viewport=True
 for i in bpy.data.images:
     if i.name.startswith('ButtonBraid') and not i.packed_file: i.pack()
+bm=bmesh.new(); bm.from_mesh(me); op=[e for e in bm.edges if e.is_boundary and all(v.co.z>12 and v.co.y<88 for v in e.verts)]; print('open edges left on the finished body',len(op),[tuple(round(x,1) for x in e.verts[0].co) for e in op[:6]]); bm.free()
 bad=sum(1 for v in me.vertices if not v.groups); print('points without a bone',bad)
 bpy.ops.wm.save_as_mainfile(filepath=NEW,copy=True,compress=True); print('saved',NEW,os.path.getsize(NEW))

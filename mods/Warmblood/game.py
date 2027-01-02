@@ -24,11 +24,14 @@ me=D.meshes.new('Feathering'); me.from_pydata([(0,0,100),(.01,0,100),(0,.01,100)
 # braids: knots are solid, the combed hair under them is see-through at the edges
 BR,FO=D.objects['Warmblood Braids'],D.objects['Warmblood Forelock']
 for o in(BR,FO):
-    u=uvs(o); fan=np.repeat([p.material_index==2 for p in o.data.polygons],[p.loop_total for p in o.data.polygons]); z=u.copy(); z[:,0]=np.where(fan,.012+.19*tri(u[:,0]*1.3),SOL[0]+SOL[2]*tri(u[:,0]*4/.75)); z[:,1]=np.where(fan,.975-.30*u[:,1],SOL[1]+SOL[3]*tri(u[:,1]*1.6)); setuv(o,z)
+    u=uvs(o); fan=np.repeat([p.material_index==2 for p in o.data.polygons],[p.loop_total for p in o.data.polygons]); z=u.copy(); z[:,0]=np.where(fan,.028+.072*tri(u[:,0]*2.4),SOL[0]+SOL[2]*tri(u[:,0]*4/.75)); z[:,1]=np.where(fan,.985-.16*np.minimum(u[:,1],.35)/.35-.18*np.maximum(u[:,1]-.35,0),SOL[1]+SOL[3]*tri(u[:,1]*1.6)); setuv(o,z)
 with bpy.context.temp_override(object=BR,active_object=BR,selected_objects=[BR,FO],selected_editable_objects=[BR,FO]): bpy.ops.object.join()
 tidy(BR,'Mane',M['Tail.Mat'],'SBP_60_MOD_MISC2')
 for o in(B,E,F,T,BR):
-    for c in list(o.data.color_attributes): o.data.color_attributes.remove(c)
+    if o in(T,BR):   # soft shading between the strands, so the weave shows
+        c=o.data.color_attributes['Shade']; a=np.empty(len(c.data)*4,np.float32); c.data.foreach_get('color',a); a=a.reshape(-1,4); a[:,:3]=np.clip(a[:,:3]/np.percentile(a[:,0],97),.18,1); a[:,3]=1; c.data.foreach_set('color',a.ravel())
+    else:
+        for c in list(o.data.color_attributes): o.data.color_attributes.remove(c)
     print(o.name,len(o.data.vertices),'points',sum(len(p.vertices)-2 for p in o.data.polygons),'triangles')
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'/game.blend',copy=True,compress=True)
 op=bpy.ops.export_scene.pynifly; P={p.identifier:p for p in op.get_rna_type().properties}; mine=[B,E,F,T,BR]
