@@ -37,7 +37,9 @@ class Warp:
         q=P[:,1:]-N0; a=q@AX; h=q@NO; nk=sm(0,34,a)*sm(64,50,a)*sm(38,52,y+.35*(z-120)); up=sm(4,26,h); dn=sm(2,-12,h)
         P[:,1:]+=(nk*(up*(.6+2.6*G(a,33,17))+dn*(2.4*G(a,26,16))))[:,None]*NO; P[:,0]*=1-nk*(.10+.05*G(a,44,12))
         # chest: shallower and softer between the forelegs
-        P[:,1]-=1.8*G(z,84,10)*sm(44,58,y)*sm(98,90,z)
+        f=sm(40,56,y)*sm(70,78,z)*sm(20,15,abs(x)); P[:,2]+=5.2*f*sm(95,77,z)                                   # breast lifts clear of the legs
+        P[:,1]+=f*(-5.0*G(z,80,10)+1.0*G(z,101,8))                                                             # and tucks back under, fullest at the point of shoulder
+        b=sm(46,58,y)*G(z,93,11); P[:,1]+=b*(1.5*G(abs(x),6.5,3.6)-1.9*G(x,0,2.0)); P[:,0]*=1-.05*b            # two chest muscles with a furrow between
         # head: dry and refined - less jowl, finer muzzle
         q=P[:,1:]-H0; a=q@HA; h=q@HN; hd=sm(88,98,y)*sm(-4,6,a)*sm(-46,-34,h); P[:,1:]-=(hd*np.minimum(0,h+15)*.10*sm(36,20,a))[:,None]*HN; P[:,0]*=1-hd*(.05*G(a,16,12)+.07*G(a,38,9))
         # ears: slightly finer
