@@ -38,7 +38,8 @@ ref(fdoor,0,-7.05,0,0,1.16)
 # trees: the ones in the way step aside, the ones on reshaped ground follow it, new ones close the gap
 for (r,x,y,big,moved,inc) in S.GONE+[k for k in S.KEEP if k[4] and k[5]]:
     assert r[0]=='skyrim.esm'; go=(r,x,y,big,moved,inc) in S.GONE; q=list(r[3]); q[2]+=0 if go else S.ground(q[0],q[1])-S.orig(q[0],q[1]); assert int(r[2][2],16)<0x1000000
-    refs.append(rec(b'REFR',int(r[1],16),sub(b'NAME',p('<I',int(r[2][2],16)))+(sub(b'XSCL',p('<f',r[4])) if abs(r[4]-1)>1e-4 else b'')+sub(b'DATA',p('<6f',*q)),0x800 if go else 0))
+    base=int(r[2][2],16); base=base if base>=0x800 else 0x5C06E   # numbers this low are another mod's own trees standing in for Skyrim's
+    refs.append(rec(b'REFR',int(r[1],16),sub(b'NAME',p('<I',base))+(sub(b'XSCL',p('<f',r[4])) if abs(r[4]-1)>1e-4 else b'')+sub(b'DATA',p('<6f',*q)),0x800 if go else 0))
 for x,y,b_,s_,a in S.NEWT+S.BUSH: ref(b_,x,y,S.gm(x,y)+S.SINK[b_]*s_/U,a,round(s_,2))
 # ground
 def land():

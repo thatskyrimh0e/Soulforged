@@ -53,7 +53,7 @@ def go(o,e):
             q+=6+l
         assert q==end; o=end
     assert o==e
-go(0,len(d)); bad=[hex(u) for u in uses if u>>24 and u not in ids]; print('plugin',{k.decode():v for k,v in seen.items()},'dangling',bad,'outside refs',{hex(u) for u in uses if not u>>24}); ok.append(not bad)
+go(0,len(d)); bad=[hex(u) for u in uses if u>>24 and u not in ids]; print('plugin',{k.decode():v for k,v in seen.items()},'dangling',bad,'outside refs',{hex(u) for u in uses if not u>>24}); ok.append(not bad); low=[hex(u) for u in set(uses) if u<0x800 and u not in(0x10,0x34)]; print('OK ' if not low else 'BAD','only Skyrim\'s own things are borrowed',low); ok.append(not low)
 # meshes: own reader of the header + shapes; collision through PyFFI (someone else's reader)
 from nif import VT; VAN={v.replace('\\','/') for v in VT.values()}; T=0; moving=[]
 for f in sorted(glob.glob('out/meshes/hearthhold/cabin/*.nif')):

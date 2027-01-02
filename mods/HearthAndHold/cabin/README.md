@@ -18,4 +18,4 @@ The house stands in Skyrim's own world, in the forest near Dawnstar (cell 4,20),
 - `nav.py`: the walking maps for followers.
 - Wood, stone, snow and dirt use Skyrim's own textures. They are only pointed at, not included.
 
-Version 0.20 has passed the checks above but has not been tried in the game yet.
+Version 0.21 has passed the checks above but has not been tried in the game yet.

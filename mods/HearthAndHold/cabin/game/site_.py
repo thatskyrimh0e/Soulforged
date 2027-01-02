@@ -53,11 +53,11 @@ for r in D['refs']:
     if r[2][0] in('TREE','STAT') and r[2][1]!='XMarker':
         d=Y_.distance(Point(x,y)); moved=abs((ground(*r[3][:2]) or 0)-(orig(*r[3][:2]) or 0))>20
         (GONE if d<(1.6 if big else .8) or r[2][1]=='RockCliff03Snow' and d<6 else KEEP).append((r,x,y,big,moved,inc))
-rnd=random.Random(41); NEWT=[]; kinds=[0x5C072,0x5C071,0x5C070,0x5C06F,0x5C06E,0x11,0x17,0x18]
+rnd=random.Random(41); NEWT=[]; kinds=[0x5C072,0x5C071,0x5C070,0x5C06F,0x5C06E]   # Skyrim's own snowy pines, so tree mods dress them
 solidb=[Polygon([(-7.6,-12.6),(6.9,-12.6),(6.9,11.5),(-1.6,11.5),(-1.6,13.5),(-14.9,13.5),(-14.9,-1.6),(-7.6,-1.6)]),sbox(7,-10,21,3.8),sbox(10,3.5,15,13.8),sbox(-9,-18.3,9,-10),Point(POND[0],POND[1]).buffer(5.6),Point(-4.9,-15.4).buffer(4),sbox(-1.3,13,3.7,17)]
-def okay(x,y,gap):
+def okay(x,y,gap,away=3.9):
     wx,wy=OX+x*U,OY+y*U
-    if not(BX+60<wx<BX+4036 and BY+60<wy<BY+4036) or abs(Y_.exterior.distance(Point(x,y)))<1.5 or min(s.distance(Point(x,y)) for s in solidb)<2.6 or abs(x)<3.2 and y<-16: return False
+    if not(BX+60<wx<BX+4036 and BY+60<wy<BY+4036) or abs(Y_.exterior.distance(Point(x,y)))<1.5 or min(s.distance(Point(x,y)) for s in solidb)<away or abs(x)<3.2 and y<-16: return False
     return all(math.hypot(x-t[0],y-t[1])>gap for t in NEWT) and all(math.hypot(x-k[1],y-k[2])>(gap if k[3] else 1.) for k in KEEP)
 for tries in range(6000):
     if len(NEWT)>=34: break
@@ -67,7 +67,7 @@ BUSH=[]
 for tries in range(900):
     if len(BUSH)>=22: break
     x,y=rnd.uniform(-22,25),rnd.uniform(-21,26)
-    if okay(x,y,1.5): BUSH.append((x,y,rnd.choice([0x9DAA2,0x9DAA1,0xABD65]),rnd.uniform(.8,1.1),rnd.uniform(0,6.28)))
+    if okay(x,y,1.5,2.): BUSH.append((x,y,rnd.choice([0x9DAA2,0x9DAA1,0xABD65]),rnd.uniform(.8,1.1),rnd.uniform(0,6.28)))
 if __name__=='__main__':
     print('ground',P,'floor',Z0,'spot',OX,OY); A=abs(NEW-ORIG); print('most moved',A.max(),'edges kept',max(A[0].max(),A[32].max(),A[:,0].max(),A[:,32].max())); sl=max(abs(np.diff(NEW,axis=a)[m]).max() for a,m in((0,slice(None)),)); print('steepest step per 128',sl)
     print(((NEW[::-2,::2]-P)/10).round().astype(int)); print('gone',[(k[0][2][1],round(k[1],1),round(k[2],1),k[5]) for k in GONE]); print('kept but ground moved',[(k[0][2][1],round(k[1]),round(k[2])) for k in KEEP if k[4]]); print('new trees',len(NEWT),'inside wall',sum(Y_.contains(Point(t[0],t[1])) for t in NEWT),'bushes',len(BUSH)); print({hex(k):round(v) for k,v in SINK.items()})
