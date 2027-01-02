@@ -18,8 +18,8 @@ def write(path,name,parts,hulls,sse=True):
         for m,P in hulls:
             Q=np.array(P)*U/HK; h=ConvexHull(Q); E=np.unique(np.round(h.equations,5),axis=0); Q=Q[h.vertices]
             ids.append(add('bhkConvexVerticesShape',p('<If',m,.01)+prop*2+p('<I',len(Q))+b''.join(f4(*q,0) for q in Q)+p('<I',len(E))+b''.join(f4(*e) for e in E)))
-        ls=add('bhkListShape',p('<I',len(ids))+p('<%di'%len(ids),*ids)+p('<I',hulls[0][0])+prop*2+p('<I',len(ids))+p('<%dI'%len(ids),*[1]*len(ids)))
-        rb=add('bhkRigidBody',p('<iI',ls,1)+p('<I B3x',0,1)+prop+p('<BBH',1,0,0xffff)+p('<4I',0,1,0,0)+p('<BBH',1,0,0xffff)+f4(*[0]*4,0,0,0,1,*[0]*8,*[0]*12,*[0]*4)+f4(0,.0996,.0498,1,1,.5,0,.4,104.4,31.57,.15)+p('<4B',7,1,1,1)+p('<4B',0,0,0,0)+p('<3I',0,0,0)+p('<I',0)+p('<H',0))
+        ls=add('bhkListShape',p('<I',len(ids))+p('<%di'%len(ids),*ids)+p('<I',hulls[0][0])+prop*2+p('<I',len(ids))+bytes(4*len(ids)))
+        rb=add('bhkRigidBody',p('<iI',ls,1)+p('<I B3x',0,1)+prop+p('<BBH',1,0,0xffff)+p('<4I',0,1,0,0)+p('<BBH',1,0,0xffff)+f4(*[0]*4,0,0,0,1,*[0]*8,*[0]*12,*[0]*4)+f4(0,.0996,.0498,1,1,.5,0,.4,104.4,31.57,.15)+p('<4B',5,1,1,0)+p('<4B',0,0,3,0)+p('<3I',0,0,0)+p('<I',0)+p('<H',0))
         assert len(ids)<200; B[col][1]=p('<iHi',root,129,rb)
     for i,(m,A,T,tu,tv) in enumerate(parts if sse else []):
         V=A[:,:3]*U; lo,hi=V.min(0),V.max(0); c=(lo+hi)/2; rad=float(np.linalg.norm(V-c,axis=1).max()); n=len(V); D=np.zeros(n,np.dtype([('p','<3f4'),('bx','<f4'),('uv','<2f2'),('n','u1',3),('by','u1'),('t','u1',3),('bz','u1'),('c','u1',4)])); by=lambda x:np.clip(np.round((x+1)*127.5),0,255).astype(np.uint8)
