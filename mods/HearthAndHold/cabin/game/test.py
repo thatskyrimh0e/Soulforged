@@ -52,7 +52,7 @@ def go(o,e):
     assert o==e
 go(0,len(d)); bad=[hex(u) for u in uses if u>>24 and u not in ids]; print('plugin',{k.decode():v for k,v in seen.items()},'dangling',bad,'outside refs',{hex(u) for u in uses if not u>>24}); ok.append(not bad)
 # meshes: own reader of the header + shapes; collision through PyFFI (someone else's reader)
-T=0
+T=0; moving=[]
 for f in sorted(glob.glob('out/meshes/hearthhold/cabin/*.nif')):
     b=open(f,'rb').read(); o=b.index(b'\n')+1; v,e,u,nb,bs=struct.unpack_from('<IBIII',b,o); o+=17
     for _ in range(3): o+=1+b[o]
@@ -64,10 +64,11 @@ for f in sorted(glob.glob('out/meshes/hearthhold/cabin/*.nif')):
     for i,s in zip(ix,sz):
         if ty[i]=='BSTriShape':
             q=o+4+4+4+4+12+36+4+4+16+12; ds,nT,nV,dl=struct.unpack_from('<QHHI',b,q); q+=16; assert dl==nV*32+nT*6 and q+dl+4==o+s; a=np.frombuffer(b,'<u2',nT*3,q+nV*32); assert a.max()<nV; w=np.frombuffer(b,'<f4',nV*8,q).reshape(-1,8)[:,:3]; assert np.isfinite(w).all(); T+=nT
+        if ty[i] in('BSEffectShaderPropertyFloatController','BSLightingShaderPropertyFloatController'): assert s==34 and ty[ix[struct.unpack_from('<i',b,o+22)[0]]]==ty[i][:-15],(f,s); moving.append(f[f.rindex('/')+1:])
         if ty[i]=='BSShaderTextureSet':
             q=o+4
             for _ in range(9):
                 l,=struct.unpack_from('<I',b,q); t=b[q+4:q+4+l].decode().replace('\\','/'); q+=4+l; assert not t or os.path.exists('out/'+t),t
         o+=s
     assert o+8==len(b),f
-print('meshes read back fine,',T,'triangles'); print('ALL GOOD' if all(ok) else 'PROBLEMS')
+print('meshes read back fine,',T,'triangles; moving:',moving); print('ALL GOOD' if all(ok) else 'PROBLEMS')

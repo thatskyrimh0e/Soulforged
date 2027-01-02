@@ -215,8 +215,36 @@ _h=horse; n0={k:len(v) for k,v in PIECES.items()}; horse((.01,-.088,hc[1]),.64,1
 for (g_,m),P in list(PIECES.items()):   # the banner's horse is stitched cloth, not metal
     if g_=='horse_banner' and m in('silver','leather'): PIECES.setdefault((g_,'silvercloth' if m=='silver' else 'woolrust'),[]).extend(P); del PIECES[g_,m]
 log('logdk',(-.76,-.05,0),(.76,-.05,0),.024,10,4,.02); [ball('silver',(s_*.78,-.05,0),(.04,.04,.04),12,8) for s_ in(-1,1)]; [loop('iron',(x,-.05,-.02),.035,.006,12) for x in(-.5,-.25,0,.25,.5)]; [log('iron',(x,.06,0),(x,-.06,0),.012,6) for x in(-.66,.66)]
+# ---- bath: water, steam, and little comforts
+EXTRA={}
+def extra(g,m,rows,tris): EXTRA.setdefault(g,[]).append((m,np.array(rows,float),np.array(tris)))   # rows: x y z u v nx ny nz shade alpha
+rows=[];tris=[];n=40
+for i in range(9):
+    r=i/8
+    for j in range(n): a=6.2831853*j/n; x,y=1.46*r*math.cos(a),1.50*r*math.sin(a); rows.append((x,y,.0,x/1.5,y/1.5,0,0,1,1,.80-.34*r**3))
+for i in range(8):
+    for j in range(n): k=(j+1)%n; a,b,c,d=i*n+j,i*n+n+j,i*n+n+k,i*n+k; tris+=[(a,b,c)]+([(a,c,d)] if i else [])
+extra('bath_water','water',rows,tris)
+for q,(R_,H_,tw,off) in enumerate(((1.15,1.25,0,0),(.72,1.65,.4,.37),(.35,1.95,.9,.71))):   # steam: soft open columns, clear at top, bottom and seam
+    rows=[];tris=[];n=28;m_=8
+    for i in range(m_+1):
+        v=i/m_
+        for j in range(n+1): a=6.2831853*j/n+tw*v; rr_=R_*(1+.22*v+.10*math.sin(a*3+v*4+q)); rows.append((rr_*math.cos(a),rr_*math.sin(a),.03+H_*v,j/n*(3,2,1)[q]+off,-v*H_*.55,math.cos(a),math.sin(a),0,1,(math.sin(math.pi*min(1,v*1.02))**1.3)*(.30,.30,.26)[q]))
+    for i in range(m_):
+        for j in range(n): a=i*(n+1)+j; tris+=[(a,a+1,a+n+2),(a,a+n+2,a+n+1)]
+    extra('bath_steam','steam',rows,tris)
+grp('bath_candles')
+for i in range(9):
+    a=1.75+i*.30+R(-.05,.05); h=(.20,.11,.16,.08,.22,.12,.17,.09,.14)[i]; q=1.57+R(-.03,.05); p=(q*math.cos(a),q*1.03*math.sin(a),.17); log('wax',p,(p[0],p[1],p[2]+h),.045,10,2,.06,cap='wax'); ball('wax',(p[0],p[1],p[2]+.01),(.07,.065,.018),10,4,.25); log('soot',(p[0],p[1],p[2]+h),(p[0]+.003,p[1],p[2]+h+.018),.004,5,1,0,cap='soot'); ball('glow',(p[0],p[1],p[2]+h+.042),(.010,.010,.030),7,6)
+grp('bath_bench'); box('plank',(0,0,.42),(.40,1.0,.05)); [box('logdk',(0,y,.2),(.34,.07,.40)) for y in(-.38,.38)]; box('logdk',(0,0,.17),(.05,.80,.07))
+for k,(y,z) in enumerate(((-.27,.515),(-.11,.515),(-.19,.645))):   # rolled towels
+    m=('linen','silvercloth','linen')[k]; c=(0,y,z); P=[((.072-.0092*t)*math.cos(t*2.2),(.072-.0092*t)*math.sin(t*2.2)) for t in[i*.33 for i in range(22)]]; sheet(m,lambda u,v:(-.17+.34*u,c[1]+P[round(v*21)][0],c[2]+P[round(v*21)][1]),4,21,.006)
+for i in range(3): cush(('linen','woolblue','linen')[i],(0,.24,.465+i*.042),(.165,.14,.024),rz((0,.06,-.04)[i]),.25,.7,n=28,k=8,wr=.004)
+exec(re.search(r'def barrel\(.*?\n(?=\S)',SRC,re.S)[0]); grp('bath_bucket'); barrel((0,0,0),.17,.30,'plank',False); ball('water',(0,0,.235),(.13,.13,.004),14,4); tube('iron',[(.155*math.cos(t),0,.27+.17*math.sin(t)) for t in[math.pi*i/14 for i in range(15)]],.008); log('plank',(.05,.05,.20),(.17,.10,.50),.013,7,2,.02)
 if __name__=='__main__':
     out={}
+    for g,L in EXTRA.items():
+        for m,A,T in L: tu,tv=tang(A,T); out.setdefault(g,[]).append((m,A,T,tu,tv))
     for g in dict.fromkeys(k[0] for k in PIECES):
         AV=[(-9,-9,0),(9,-9,0),(9,9,0),(-9,9,0)];AF=[(0,1,2,3)]
         for (g_,m),P in PIECES.items():

@@ -16,7 +16,8 @@ OX,OY=2048.,3500.; GZ=.45*U   # cabin origin; ground is this far under the floor
 txst,ltex,warm,cool,world,pcell=[fid() for _ in range(6)]
 top=grp(b'TXST',0,rec(b'TXST',txst,sub(b'EDID',z('HHCabinSnowTex'))+sub(b'OBND',bytes(12))+sub(b'TX00',z('hearthhold\\cabin\\snow.dds'))+sub(b'TX01',z('hearthhold\\cabin\\snow_n.dds'))+sub(b'DNAM',p('<H',0))))
 top+=grp(b'LTEX',0,rec(b'LTEX',ltex,sub(b'EDID',z('HHCabinSnow'))+sub(b'TNAM',p('<I',txst))+sub(b'HNAM',bytes([30,30]))+sub(b'SNAM',bytes([30]))))
-st={g:fid() for g in M}; top+=grp(b'STAT',0,b''.join(rec(b'STAT',st[g],sub(b'EDID',z('HHCabin_'+g))+sub(b'OBND',p('<6h',*BN[g]))+sub(b'MODL',z('hearthhold\\cabin\\'+g+'.nif'))+sub(b'DNAM',p('<fI',90,0))) for g in M))
+st={g:fid() for g in M}; MOVE={'bath_water','bath_steam'}; top+=grp(b'STAT',0,b''.join(rec(b'STAT',st[g],sub(b'EDID',z('HHCabin_'+g))+sub(b'OBND',p('<6h',*BN[g]))+sub(b'MODL',z('hearthhold\\cabin\\'+g+'.nif'))+sub(b'DNAM',p('<fI',90,0))) for g in M if g not in MOVE))
+top+=grp(b'MSTT',0,b''.join(rec(b'MSTT',st[g],sub(b'EDID',z('HHCabin_'+g))+sub(b'OBND',p('<6h',*BN[g]))+sub(b'MODL',z('hearthhold\\cabin\\'+g+'.nif'))+sub(b'DATA',bytes(1))) for g in sorted(MOVE)))
 lig=lambda f,n,rad,col,fade:rec(b'LIGH',f,sub(b'EDID',z(n))+sub(b'OBND',bytes(12))+sub(b'DATA',p('<iI4BI6fIf',-1,rad,*col,0,0,1.0,90.,1.,0,0,0,0)[:48].ljust(48,b'\0'))+sub(b'FNAM',p('<f',fade)))
 top+=grp(b'LIGH',0,lig(warm,'HHCabinWarm',640,(255,176,104,0),1.35)+lig(cool,'HHCabinSoft',520,(255,196,140,0),1.0))
 R=2; cells={}
