@@ -22,26 +22,23 @@ B=D.objects['Body']; E=D.objects['Eye']; tidy(B,'Body',M['Body.Mat'],'SBP_30_HEA
 # warmbloods have clean legs, but the game's coat list counts a feathering piece, so keep an unseen speck of one inside the body
 me=D.meshes.new('Feathering'); me.from_pydata([(0,0,100),(.01,0,100),(0,.01,100)],[],[(0,1,2)]); q=me.uv_layers.new(name='UVMap'); F=D.objects.new('Feathering',me); sc.collection.objects.link(F); F.parent=root; m=F.modifiers.new('Armature','ARMATURE'); m.object=arm; tidy(F,'Feathering',M['Tail.Mat'],'SBP_30_HEAD'); F.vertex_groups.new(name='HorseSpine2').add([0,1,2],1.,'REPLACE')
 # braids: knots are solid, the combed hair under them is see-through at the edges
-import bmesh
-solid=M['Body.Mat'].copy(); solid.name='Knot.Mat'
-for n in solid.node_tree.nodes:
-    if n.type=='TEX_IMAGE': n.image=next(t.image for t in M['Tail.Mat'].node_tree.nodes if t.type=='TEX_IMAGE' and t.name==n.name)
-def part(o,keep,name):
-    c=o.copy(); c.data=o.data.copy(); sc.collection.objects.link(c); b=bmesh.new(); b.from_mesh(c.data); bmesh.ops.delete(b,geom=[f for f in b.faces if (f.material_index==2)!=keep],context='FACES'); b.to_mesh(c.data); b.free(); c.name=name; return c
-BR,FO=D.objects['Warmblood Braids'],D.objects['Warmblood Forelock']; k1,k2,h1,h2=part(BR,False,'k1'),part(FO,False,'k2'),part(BR,True,'h1'),part(FO,True,'h2')
-with bpy.context.temp_override(object=k1,active_object=k1,selected_objects=[k1,k2],selected_editable_objects=[k1,k2]): bpy.ops.object.join()
-u=uvs(k1); u[:,0]=SOL[0]+SOL[2]*tri(u[:,0]*4/.75); u[:,1]=SOL[1]+SOL[3]*tri(u[:,1]*1.6); setuv(k1,u); tidy(k1,'Mane',solid,'SBP_60_MOD_MISC2')
-for o,n in((h2,'ManeFrontHL'),(h1,'HL')): u=uvs(o); u[:,0]=.012+.19*tri(u[:,0]*1.3); u[:,1]=.975-.30*u[:,1]; setuv(o,u); tidy(o,n,M['Tail.Mat'],'SBP_60_MOD_MISC2')
-for o in(B,E,F,T,k1,h1,h2):
+BR,FO=D.objects['Warmblood Braids'],D.objects['Warmblood Forelock']
+for o in(BR,FO):
+    u=uvs(o); fan=np.repeat([p.material_index==2 for p in o.data.polygons],[p.loop_total for p in o.data.polygons]); z=u.copy(); z[:,0]=np.where(fan,.012+.19*tri(u[:,0]*1.3),SOL[0]+SOL[2]*tri(u[:,0]*4/.75)); z[:,1]=np.where(fan,.975-.30*u[:,1],SOL[1]+SOL[3]*tri(u[:,1]*1.6)); setuv(o,z)
+with bpy.context.temp_override(object=BR,active_object=BR,selected_objects=[BR,FO],selected_editable_objects=[BR,FO]): bpy.ops.object.join()
+tidy(BR,'Mane',M['Tail.Mat'],'SBP_60_MOD_MISC2')
+for o in(B,E,F,T,BR):
     for c in list(o.data.color_attributes): o.data.color_attributes.remove(c)
     print(o.name,len(o.data.vertices),'points',sum(len(p.vertices)-2 for p in o.data.polygons),'triangles')
-op=bpy.ops.export_scene.pynifly; P={p.identifier:p for p in op.get_rna_type().properties}; print('options',{k:getattr(p,'default',None) for k,p in P.items()})
+bpy.ops.wm.save_as_mainfile(filepath=OUT+'/game.blend',copy=True,compress=True)
+op=bpy.ops.export_scene.pynifly; P={p.identifier:p for p in op.get_rna_type().properties}; mine=[B,E,F,T,BR]
 def out(name,objs):
     for o in sc.objects: o.select_set(False)
+    for o in mine: o.hide_viewport=o not in objs   # the exporter takes every visible piece
     for o in objs: o.hide_viewport=False; o.hide_set(False); o.select_set(True)
     bpy.context.view_layer.objects.active=objs[0]; kw={'filepath':OUT+'/'+name}
     if 'target_game' in P: kw['target_game']='SKYRIMSE'
-    for q in('chargen_ext','export_animations','write_bodytri','export_modifiers','export_pose','preserve_hierarchy'):
+    for q in('chargen_ext','export_animations','write_bodytri','write_tris','export_modifiers','export_pose','preserve_hierarchy'):
         if q in P and P[q].type=='BOOLEAN': kw[q]=False
     print(name,op(**kw),os.path.getsize(OUT+'/'+name) if os.path.exists(OUT+'/'+name) else 'MISSING')
-arm.hide_viewport=False; arm.hide_set(False); out('horse.nif',[B,E,F,T]); out('horsemane.nif',[k1,h2,h1])
+arm.hide_viewport=False; arm.hide_set(False); out('horse.nif',[B,E,F,T]); out('horsemane.nif',[BR])

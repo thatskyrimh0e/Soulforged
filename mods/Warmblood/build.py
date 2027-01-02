@@ -15,6 +15,11 @@ with bpy.context.temp_override(object=B,active_object=B,selected_objects=[B]):
     m=B.modifiers.new('Smooth','SUBSURF'); m.levels=m.render_levels=1; m.boundary_smooth='PRESERVE_CORNERS'; bpy.ops.object.modifier_move_to_index(modifier='Smooth',index=0); bpy.ops.object.modifier_apply(modifier='Smooth')
 B.data.polygons.foreach_set('use_smooth',[True]*len(B.data.polygons)); print('body now',len(B.data.vertices),'points',sum(len(f.vertices)-2 for f in B.data.polygons),'triangles')
 
+# iron the chest smooth: every point eases toward its neighbours, strongest at the front, fading out into neck, shoulder and legs
+me=B.data; p=P(B); ed=np.empty(len(me.edges)*2,np.int32); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); dg=np.bincount(ed.ravel(),minlength=len(p))[:,None]; SM=shape.sm
+k=(SM(36,50,p[:,1])*SM(66,76,p[:,2])*SM(122,104,p[:,2])*(p[:,1]<88))[:,None]; q0=p.copy()
+for i in range(70): A=np.zeros_like(p); np.add.at(A,ed[:,0],p[ed[:,1]]); np.add.at(A,ed[:,1],p[ed[:,0]]); p=p+(A/dg-p)*k*(.55 if i%2==0 else -.50)   # in, then almost all the way back out, so it does not shrink
+put(B,p); print('chest smoothed, largest move',round(float(np.linalg.norm(p-q0,axis=1).max()),2))
 # spread each neck bone's pull more gently along the crest, so the braids fan out instead of bunching
 me=B.data; p=P(B); nvx=len(p); gs=[g for g in B.vertex_groups if g.name.startswith('Horse') and ('Neck' in g.name or 'Spine' in g.name or 'Mane' in g.name or 'Scull' in g.name or 'Scapula' in g.name)]; ix={g.index:k for k,g in enumerate(gs)}; M=np.zeros((nvx,len(gs)))
 for v in me.vertices:

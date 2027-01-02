@@ -10,6 +10,10 @@ def gpu():   # the graphics card is many times quicker; fall back to the process
             sc.cycles.device='GPU'; print('using',d[0].name,k); return
     sc.cycles.device='CPU'; print('using processor')
 AR=sys.argv[sys.argv.index('--')+1:]; O,NS=AR[:2]; os.makedirs(O,exist_ok=True); sc=bpy.context.scene; arm=bpy.data.objects['Scene Root:ARMATURE']
+tx=[a[4:] for a in AR if a.startswith('tex=')]
+for i in bpy.data.images:
+    b=os.path.basename(i.filepath.replace('\\','/')).lower()
+    if tx and b in('horse_bay.dds','horse_n.dds'): i.filepath=tx[0]+'/'+b; i.reload()
 if 'rest' not in AR: shape.stance(arm)
 for o in sc.objects:
     if o.type=='LIGHT': o.hide_render=True
