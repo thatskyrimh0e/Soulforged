@@ -400,8 +400,29 @@ namespace Snuggle::Scene
 			return nullptr;
 		}
 
+		/// The body centre's parent when the flat table starts at the body centre and so cannot name it: whichever
+		/// candidate really puts the centre where it is. Returns how far off it is as well, for the log.
+		std::pair<RE::NiAVObject*, float> RootOf(const RE::BSFlattenedBoneTree::BoneEntry& com, RE::BSFlattenedBoneTree* tree)
+		{
+			RE::NiAVObject* best = nullptr;
+			float           off = 0;
+			const auto      local = From(com.local), world = From(com.world);
+			for (RE::NiAVObject* c : { static_cast<RE::NiAVObject*>(tree), static_cast<RE::NiAVObject*>(com.node ? com.node->parent : nullptr), static_cast<RE::NiAVObject*>(tree->parent) }) {
+				if (!c || c == com.node) {
+					continue;
+				}
+				const float d = Length((From(c->world) * local).pos - world.pos);
+				if (!best || d < off - 0.01f) {
+					best = c;
+					off = d;
+				}
+			}
+			return { best, off };
+		}
+
 		void Bind(Person& p, RE::Actor* actor, const Pose& pose, int role)
 		{
+			p.comParent = {};
 			p.root.reset(actor->Get3D(false));
 			if (!p.root) {
 				throw std::runtime_error("the skeleton is not loaded");
@@ -415,9 +436,14 @@ namespace Snuggle::Scene
 					auto&             e = data.boneEntries[i];
 					const std::string name = e.nodeName.c_str() ? e.nodeName.c_str() : "";
 					const bool        isCom = name == kCom;
-					if (isCom && e.parentIndex >= 0) {
+					if (isCom && e.parentIndex >= 0 && e.parentIndex < count) {
 						auto& pe = data.boneEntries[e.parentIndex];
 						p.comParent = { pe.node, &pe };
+					} else if (isCom) {
+						const auto [parent, off] = RootOf(e, tree);
+						p.comParent = { parent };
+						logger::info("{}: the bone table starts at the body centre ({} of {}); using {} above it, {:.2f} off", actor->GetDisplayFullName(), i, count,
+							parent && parent->name.c_str() ? parent->name.c_str() : "nothing", off);
 					}
 					const int parent = e.parentIndex >= 0 && e.parentIndex < i ? map[e.parentIndex] : -1;
 					if (isCom || parent >= 0) {
@@ -425,6 +451,12 @@ namespace Snuggle::Scene
 						all.push_back({ Joint{ e.node, &e }, { name, parent, From(e.local) } });
 					}
 				}
+			}
+			const auto driven = [&] { return std::ranges::count_if(all, [&](const auto& j) { return pose.actors[role].bones.contains(j.second.name); }); };
+			const auto wanted = static_cast<std::ptrdiff_t>(pose.actors[role].bones.size());
+			if (!all.empty() && ((!p.comParent.node && !p.comParent.entry) || driven() < wanted / 2)) {
+				logger::info("{}: the bone table has {} of {} joints; reading the skeleton itself", actor->GetDisplayFullName(), driven(), wanted);
+				all.clear();
 			}
 			if (all.empty()) {
 				const auto com = p.root->GetObjectByName(kCom);
@@ -434,6 +466,7 @@ namespace Snuggle::Scene
 				p.comParent = { com->parent };
 				Collect(com, -1, all);
 			}
+			logger::info("{}: {} of {} joints found", actor->GetDisplayFullName(), driven(), wanted);
 			if (!p.comParent.node && !p.comParent.entry) {
 				throw std::runtime_error("the skeleton has no root");
 			}
@@ -989,7 +1022,8 @@ namespace Snuggle::Scene
 			if (!handled && (chosen || settings.onLyingDown || (settings.takeOverSpoon && kaidan == 3))) {
 				// Someone already on their way gets to walk over and lie down by themselves.
 				const bool invite = settings.onLyingDown && settings.joinMe && !chosen && now - since > (kaidan == 0 ? 4s : 15s);
-				handled = DoBed(invite);  // once only, so stopping it by hand leaves the other mod's animation alone
+				handled = true;  // once only, even if it fails, so stopping it by hand leaves the other mod's animation alone
+				handled = DoBed(invite);
 			}
 		}
 
