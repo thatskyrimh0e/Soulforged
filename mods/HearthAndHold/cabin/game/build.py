@@ -86,6 +86,8 @@ def tuft(*a,**k): pass
 def fn(n): return re.search(r'def %s\(.*?\n(?=\S)'%n,SRC,re.S)[0]
 for n_ in('curve','dragon','lantern','barrel'): exec(fn(n_))
 LT=[]; grp('roof'); dragon((0,-8.7,H-.15),(0,-1,0),1.15); grp('stable'); st=cutp('# ================= STABLE','# ---------- land, trees'); cut=st.index('# fenced yard'); exec(st[:cut]); grp('fence'); exec(st[cut:])
+# ---- close the light gaps around the front and back windows
+grp('front'); box('logdk',(0,F,3.25),(10.6,.24,.22)); [box('logdk',((x0+x1)/2,y,z),(x1-x0+.1,.26,.24)) for x0,x1,z0,z1,y in((-4,-1.7,.75,2.55,F),(1.7,4,.75,2.55,F),(-1.1,1.1,1.15,2.45,K)) for z in(z0-.13,z1+.13)]
 # ---- what sits underneath: a dark bed under the boards, and a stone footing down to the snow
 grp('floor'); box('logdk',(0,.1,-.2),(10.9,14.6,.12))
 grp('wingfloor'); box('logdk',(-6.0,10.1,-.16),(8.0,6.0,.08)); [box('rock',c,s_) for c,s_ in(((-12.1,8.1,-.16),(4.4,1.9,.1)),((-12.1,12.5,-.16),(4.4,1.0,.1)),((-14.0,10.5,-.16),(.7,3.2,.1)),((-10.3,10.5,-.16),(1.0,3.2,.1)))]

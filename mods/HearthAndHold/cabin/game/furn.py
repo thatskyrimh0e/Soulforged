@@ -116,6 +116,82 @@ for kk,z_ in enumerate((.26,1.36)):
     fur('furgrey' if kk else 'furbrown',drape((.42,0,0),I,.47,.13,z_+.245),.40,.80 if not kk else .74,.075,.80,.10,seed=kk*5+2)
 for i in range(5): log('log',(.55,-.70,.30+i*.29),(.97,-.70,.30+i*.29),.032)
 for x in(.55,.97): log('log',(x,-.74,0),(x,-.64,1.82),.04)
+# ---- the big loft bed (head towards +y)
+grp('loftbed')
+for x in(-1.12,1.12):
+    log('log',(x,1.2,0),(x,1.2,1.38),.11); ball('log',(x,1.2,1.39),(.135,.135,.09),14,8); log('log',(x,-1.22,0),(x,-1.22,.74),.11); ball('log',(x,-1.22,.75),(.135,.135,.08),14,8); log('log',(x*.955,-1.2,.25),(x*.955,1.2,.25),.085)
+for z in(.25,.56): log('log',(-1.2,-1.22,z),(1.2,-1.22,z),.075)
+for i in range(6): log('log',(-1.14,1.2+.012*(i%2),.25+i*.175),(1.14,1.2+.012*(i%2),.25+i*.175),.088)
+log('log',(-1.28,1.2,1.24),(1.28,1.2,1.24),.10)
+for i in range(11): box('plank',(0,-1.05+i*.21,.28),(2.0,.17,.03))
+cush('linen',(0,0,.385),(1.0,1.12,.105),I,.18,.5,n=44,wr=.006,pipe='linen')
+def duvet(u,v):   # quilted blanket, hangs over both sides
+    q=(u-.5)*2*1.36; y=-1.10+v*1.62; s=1 if q>=0 else -1; a=abs(q); puff=.030*(abs(math.sin(q*6.2))*abs(math.sin((y+1.1)*6.2)))**.5+.012*noise.noise(V((q*4,y*4,3))); ez=min(1,(y+1.12)/.10,(.54-y)/.06); ez=max(0,ez)**.5
+    if a<1.0: x,z,nx,nz=q,.50,0,1
+    elif a<1.0+.1*1.5708: t=(a-1.0)/.1; x,z,nx,nz=s*(1+.1*math.sin(t)),.50-.1*(1-math.cos(t)),s*math.sin(t),math.cos(t)
+    else: x,z,nx,nz=s*(1.10+.012*math.sin(y*15)),.40-(a-1.157),s,0
+    return(x+nx*puff,y,z+nz*(puff+.035*(ez-1)*3))
+sheet('linen',duvet,72,48,.02)
+cush('woolblue',(0,.44,.535),(1.03,.15,.030),I,.25,.6,n=40,wr=.012)   # folded-back edge
+for x in(-.50,.50): cush('linen',(x,.93,.66),(.44,.13,.25),rx(-.45),.6,.5,wr=.016); cush('knit',(x*1.02,.74,.64),(.31,.10,.22),rz(-x*.25)@rx(-.5),.9,.5,wr=.012)
+def furpillow(c,R_,s,m,seed):
+    M=R_; f=lambda a,b:(M@V((a,-s*.34*math.sqrt(max(0,1-min(1,(a/s)**2*.98))*max(0,1-min(1,(b/s)**2*.98))),b))+V(c),M@V((a/s*.75,-1,b/s*.75)).normalized()); cush('linen',c,(s*.97,s*.36,s*.97),R_,.9,.5); fur(m,f,s*.99,s*.99,.05,.62,.02,seed=seed)
+furpillow((-.03,.60,.64),rx(-.50),.20,'furcream',31)
+T90=rz(math.pi/2); fur('furcream',drape((0,-.66,0),T90,1.0,.13,.545),.42,1.42,.11,.72,.06,seg=60,rings=12,seed=11)
+fur('furbrown',drape((.18,-.22,0),rz(math.pi/2+.22),2,.1,.65),.36,.70,.085,.78,.11,seed=17)
+# ---- front door, hinged at its own origin, opening along +x
+grp('frontdoor')
+for i in range(6): box('logdk',(.10+i*.193,0,1.155),(.187,.075,2.30),None,1)
+for z in(.28,1.15,2.03):
+    for s_ in(-1,1): box('deck',(.585,s_*.052,z),(1.12,.03,.17)) if s_>0 else [box('iron',(.49,-.045,z),(.98,.016,.075)),box('iron',(1.01,-.045,z),(.11,.016,.11),ry(.785))]+[ball('iron',(.10+k*.193,-.055,z),(.017,.012,.017),8,5) for k in range(6)]
+    log('iron',(0,-.02,z-.09),(0,-.02,z+.09),.028,8)
+ln=math.hypot(1.0,.72); [box('deck',(.585,.052,(a+b)/2),(ln,.03,.13),ry(-math.atan2(.72,1.0))) for a,b in((.36,1.07),(1.23,1.95))]
+for s_ in(-1,1): box('iron',(1.06,s_*.052,1.10),(.10,.014,.24)); tube('iron',[(1.06+.07*math.sin(t),s_*(.072+.01*math.cos(t)),1.08-.07+.07*math.cos(t)) for t in[6.2831853*i/18 for i in range(19)]],.011); ball('iron',(1.06,s_*.064,1.085),(.022,.022,.022),8,6)
+# ---- wrought iron gate with horse heads, stone pillars and a dry stone wall
+from mathutils.geometry import tessellate_polygon
+HP=[(-.44,0),(-.10,.05),(.22,0),(.19,.16),(.13,.32),(.12,.45),(.20,.49),(.30,.45),(.41,.36),(.48,.29),(.555,.285),(.61,.33),(.625,.40),(.59,.475),(.51,.575),(.42,.70),(.345,.81),(.30,.875),(.285,.95),(.25,1.05),(.19,.965),(.14,.91),(.02,.885),(-.12,.79),(-.25,.63),(-.345,.43),(-.41,.2)]
+def smooth(P,n=3):
+    o=[]; N_=len(P)
+    for i in range(N_):
+        a,b,c,d=[V((*P[(i+k)%N_],0)) for k in(-1,0,1,2)]
+        for j in range(n): t=j/n; q=.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3); o.append((q.x,q.y))
+    return o
+def horse(c,s,fx,th=.03):   # iron silhouette with raised cheek, eye, bridle and curled mane; fx=1 looks towards +x
+    O=[(x-.08,y-.5) for x,y in smooth(HP)]; T=lambda x,y,d=0:(c[0]+fx*(x-.08)*s,c[1]+d,c[2]+(y-.5)*s); tr=tessellate_polygon([[V((x,y,0)) for x,y in O]]); n=len(O)
+    for sd in(-1,1):
+        vs=[(c[0]+fx*x*s,c[1]+sd*th/2,c[2]+y*s) for x,y in O]; fs=[]
+        for t in tr:
+            a,b,d=[V(vs[k]) for k in t]; fs.append(t if (b-a).cross(d-a).y*sd>0 else tuple(t)[::-1])
+        put('iron',vs,fs,[[(O[k][0],O[k][1]) for k in f] for f in fs])
+        ball('iron',T(.16,.64,sd*th*.5),(.13*s,.022,.155*s),14,9); ball('iron',T(.40,.50,sd*th*.5),(.12*s,.016,.085*s),12,8,0,1,ry(fx*.9)); ball('iron',T(-.08,.45,sd*th*.5),(.20*s,.02,.30*s),14,9,0,1,ry(-fx*.35))
+        ball('rock',T(.265,.755,sd*(th*.5+.014)),(.022*s,.014,.018*s),8,6); ball('soot',T(.565,.415,sd*(th*.5+.002)),(.022*s,.008,.016*s),8,6)
+        e=sd*(th*.5+.020); [tube('log',[T(*p,e*k) for p,k in L_],.011) for L_ in([((.455,.655),.8),((.40,.52),1.25),((.345,.415),.8)],[((.30,.86),.8),((.17,.70),1.5),((.13,.47),.8)],[((.14,.50),1),((.24,.56),1.5),((.40,.52),1.25)])]
+    vs=[(c[0]+fx*x*s,c[1]+d*th/2,c[2]+y*s) for d in(-1,1) for x,y in O]; fs=[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]; 
+    if fx<0: fs=[f[::-1] for f in fs]
+    put('iron',vs,fs,[[(.02*(i%9),.0),(.02*(i%9)+.02,0),(.02*(i%9)+.02,.03),(.02*(i%9),.03)] for i in range(n)])
+    for (x,y),k in(((.10,.92),.9),((-.02,.885),1),((-.13,.79),1.05),((-.22,.68),1.05),((-.29,.55),1),((-.35,.41),.95),((-.39,.26),.85)):
+        for d in(-.008,.010): tube('iron',[T(x+.03-k*(.13*t)+.05*k*max(0,t-.6),y+k*(.05*math.sin(t*3.3)-.12*t*t),d+.01*math.sin(t*5)) for t in[i/7 for i in range(8)]],.014*s)
+def curl(c,r,a0,turns,sd=1,w=.012): tube('iron',[(c[0]+sd*r*(1-t*.78)*math.cos(a0+t*turns*6.2832),c[1],c[2]+r*(1-t*.78)*math.sin(a0+t*turns*6.2832)) for t in[i/22 for i in range(23)]],w)
+for nm,sx in(('gate_left',1),('gate_right',-1)):
+    grp(nm); GW=1.56; tp=lambda x:1.95+.55*math.sin(min(1,x/GW)*1.5708)**1.6; X=lambda x:sx*x; rc,rr_=(.79,1.18),.56
+    log('iron',(0,0,.06),(0,0,tp(0)+.12),.034,8,2,0); log('iron',(X(GW),0,.06),(X(GW),0,tp(GW)+.10),.028,8,2,0); ball('iron',(0,0,tp(0)+.16),(.05,.05,.06),8,6)
+    for z in(.14,.48): tube('iron',[(0,0,z),(X(GW),0,z)],.022,8)
+    tube('iron',[(X(GW*i/14),0,tp(GW*i/14)) for i in range(15)],.024,8); tube('iron',[(X(GW*i/14),0,tp(GW*i/14)-.17) for i in range(15)],.016,8)
+    for q in(rr_,rr_-.055): tube('iron',[(X(rc[0]+q*math.cos(t)),0,rc[1]+q*math.sin(t)) for t in[6.2831853*i/40 for i in range(41)]],.019)
+    for i in range(1,11):
+        x=GW*i/11; h=rr_**2-(x-rc[0])**2; segs=[(.14,tp(x)+.14)] if h<=0 else [(.14,rc[1]-h**.5),(rc[1]+h**.5,tp(x)+.14)]
+        for a_,b_ in segs: b_>a_ and log('iron',(X(x),0,a_),(X(x),0,b_),.013,6,1,0)
+        z=tp(x)+.14; log('iron',(X(x),0,z),(X(x),0,z+.13),.026,6,1,0,.003); ball('iron',(X(x),0,z),(.028,.028,.016),8,5)
+        i<10 and ball('iron',(X(x+GW/22),0,.31),(.02,.016,.05),8,6)
+    horse((X(rc[0]+.015),0,rc[1]-.01),.80,sx); [curl((X(x),0,z),.115,a,1.15,sx) for x,z,a in((.16,.62,1.57),(1.42,.62,1.57),(.15,1.68,-1.57),(1.43,1.76,-1.57))]
+    box('iron',(X(GW-.06),0,1.18),(.10,.07,.22))
+grp('gate_pillar',True)
+for a_,u in(((-.36,-.36,0),(1,0,0)),((.36,-.36,0),(0,1,0)),((.36,.36,0),(-1,0,0)),((-.36,.36,0),(0,-1,0))): stones(a_,u,(0,0,1),.72,2.15,None,.14,(.28,.5))
+box('rock',(0,0,1.07),(.70,.70,2.14)); box('rock',(0,0,2.2),(1.0,1.0,.13)); box('rock',(0,0,2.31),(.72,.72,.12)); box('snow',(0,0,2.385),(.70,.70,.05)); box('snow',(0,0,2.275),(.96,.96,.03))
+grp('gate_lantern'); [box('iron',(x*.11,y*.11,.2),(.02,.02,.34)) for x in(-1,1) for y in(-1,1)]; box('iron',(0,0,.02),(.28,.28,.04)); box('glow',(0,0,.2),(.17,.17,.28)); box('iron',(0,0,.41),(.32,.32,.09),None,.35); ball('iron',(0,0,.47),(.03,.03,.04),8,5)
+grp('yard_wall'); [stones((-1.75*s,-.24*s,-.3),(s,0,0),(0,0,1),3.5,1.45) for s in(1,-1)]
+for i in range(9): ball('rock',(-1.56+i*.39,R(-.03,.03),1.17),(.23,R(.27,.33),R(.08,.12)),9,6,.35,.6)
+for i in range(9): ball('snow',(-1.56+i*.39+R(-.05,.05),R(-.03,.03),1.27),(.20,.22,.03),10,4,.5)
 if __name__=='__main__':
     out={}
     for g in dict.fromkeys(k[0] for k in PIECES):
