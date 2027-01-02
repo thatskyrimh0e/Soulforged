@@ -3,8 +3,9 @@ from scipy.spatial import ConvexHull
 U=87.5; HK=69.99125   # one cabin metre in game units; game units per physics metre
 p=struct.pack; f4=lambda *a:p('<%df'%len(a),*a)
 TP='textures\\hearthhold\\cabin\\'
+F_='textures\\architecture\\farmhouse\\'; VT={'log':F_+'woodpost02','logdk':F_+'woodpost02','plank':F_+'woodwall01','floor':F_+'woodwalkway01','deck':F_+'woodwalkway01','stone':F_+'stonewall01','tile':F_+'stonefloor01','rock':'textures\\landscape\\mountains\\mountainslab02','snow':'textures\\landscape\\snow01','dirt':'textures\\landscape\\dirt02','logend':'textures\\landscape\\trees\\treepineforestcut01'}   # Skyrim's own textures, only pointed at
 GL={**{k:(45,.5) for k in('featred','featblue','featgold')},'blackcloth':(20,.12),'gold':(120,2.3),'pondice':(160,2.2),'leafy':(40,.5),'gem':(150,2.6),'copper':(110,2.0),'glaze':(120,1.4),'apple':(90,.9),'stew':(90,1.0),'clay':(30,.35),'bread':(20,.2),'cheese':(40,.4),'herb_t':(20,.15),'lav_t':(20,.15),'water':(190,2.6),'wax':(40,.5),'silvercloth':(50,.6),'silver':(110,2.2),**{k:(20,.15) for k in('linen','knit','woolblue','woolrust','bark','furcream','furbrown','furgrey','furcream_t','furbrown_t','furgrey_t')},'stumptop':(60,.5),'metal':(60,.8),'glass':(150,1.5),'floor':(70,.7),'snow':(20,.25),'iron':(60,.9),'tile':(45,.5)}
-def write(path,name,parts,hulls,sse=True):
+def write(path,name,parts,hulls,sse=True,marks=()):   # marks: where people sit, sleep or stand to work (x,y,z in units, facing, kind, sides they can get in from)
     S=[];B=[]
     def st(s):
         if s is None: return -1
@@ -33,13 +34,14 @@ def write(path,name,parts,hulls,sse=True):
             x=scroll('BSEffectShaderPropertyFloatController',8,26.,1.); s_=(TP+'steam.dds').encode(); sh=add('BSEffectShaderProperty',p('<iIi',-1,0,x[0])+p('<II',0xC0000048,0x30)+f4(0,0,1,1)+p('<I',len(s_))+s_+p('<BBBB',3,255,0,0)+f4(.80,.12,1,0,.80,.86,.90,.55,1.0,24.)+p('<I',0)); tie(x,sh); al=add('NiAlphaProperty',p('<iIiHB',-1,0,-1,4333,0))
         if m=='water' and A.shape[1]>9: x=scroll('BSLightingShaderPropertyFloatController',20,38.,1.)
         if sh is None: pass
-        ts=-1 if m=='steam' else add('BSShaderTextureSet',p('<I',9)+b''.join(p('<I',len(x))+x.encode() for x in(TP+m+'.dds',TP+m+'_n.dds',*['']*7))); g,ss=GL.get(m,(30,.45)); gw=m=='glow'; gl=m=='glass'; wa=m=='water' and A.shape[1]>9
+        ts=-1 if m=='steam' else add('BSShaderTextureSet',p('<I',9)+b''.join(p('<I',len(x))+x.encode() for x in(VT.get(m,TP+m)+'.dds',VT.get(m,TP+m)+'_n.dds',*['']*7))); g,ss=GL.get(m,(30,.45)); gw=m=='glow'; gl=m=='glass'; wa=m=='water' and A.shape[1]>9
         if m!='steam':
             sh=add('BSLightingShaderProperty',p('<I',0)+p('<iIi',-1,0,x[0] if wa else -1)+p('<II',0x82400301&~(0x200 if gl or wa else 0)|(8 if wa else 0),0x8021&~(1 if gl or wa else 0)|(0x10 if hair else 0))+f4(0,0,1,1)+p('<i',ts)+f4(*((1,.55,.25,1.6) if gw else (0,0,0,1)))+p('<I',3)+f4(.22 if gl else 1,0,g,1,1,1,ss,.3,2)); al=add('NiAlphaProperty',p('<iIiHB',-1,0,-1,4333,0)) if gl or wa else add('NiAlphaProperty',p('<iIiHB',-1,0,-1,4844,100)) if hair else -1
             if wa: tie(x,sh)
         d=D.tobytes(); tb=T.astype('<u2').tobytes(); kids.append(add('BSTriShape',av(name+':'+m+str(i),[],-1)+f4(*c,rad)+p('<iii',-1,sh,al)+p('<Q',0x0003B00007650408)+p('<HHI',len(T),n,len(d)+len(tb))+d+tb+p('<I',0)))
     B[bsx][1]=p('<iI',st('BSX'),131 if any(x[0] in('water','steam') for x in parts) else 130)
-    B[root][1]=av(name,[bsx],col)+p('<I',len(kids))+b''.join(p('<i',k) for k in kids)+p('<I',0)
+    fm=[add('BSFurnitureMarkerNode',p('<iI',st('FRN'),len(marks))+b''.join(f4(*q[:4])+p('<HH',*q[4:]) for q in marks))] if marks else []
+    B[root][1]=av(name,[bsx]+fm,col)+p('<I',len(kids))+b''.join(p('<i',k) for k in kids)+p('<I',0)
     ty=list(dict.fromkeys(b[0] for b in B)); ss=lambda s:bytes([len(s)+1])+s.encode()+b'\0'
     o=b'Gamebryo File Format, Version 20.2.0.7\n'+p('<IBIII',0x14020007,1,12,len(B),100 if sse else 83)+ss('')*3+p('<H',len(ty))+b''.join(p('<I',len(t))+t.encode() for t in ty)+b''.join(p('<H',ty.index(b[0])) for b in B)+b''.join(p('<I',len(b[1])) for b in B)+p('<II',len(S),max(map(len,S)))+b''.join(p('<I',len(s))+s.encode() for s in S)+p('<I',0)+b''.join(b[1] for b in B)+p('<Ii',1,0)
     open(path,'wb').write(o); return len(o)

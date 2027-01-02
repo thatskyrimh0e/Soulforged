@@ -83,15 +83,20 @@ lathe('log' if 0 else 'deck',(1.0,1.15,0),[(0,0),(.22,0),(.20,.06),(.19,.38),(.2
 for j in range(6):
     for k in range(8-j%2): log('log',(1.95+k*.165+(j%2)*.08,.20,.09+j*.145),(1.95+k*.165+(j%2)*.08+R(-.01,.01),.74+R(-.04,.04),.09+j*.145),R(.066,.080),9,1)   # firewood by the wall
 [log('iron',(x,D_-.12,2.30),(x,D_-.12,2.06),.006,6,1,0) for x in(-1.6,1.6)]; [lantern((x,D_-.12-.17,1.90),(0,1,0)) for x in(-1.6,1.6)]
-# ---- frozen pond, about 7.5 m across; ice at z=.03, ground is z=0
-grp('frozen_pond'); n=56; er=lambda a:1+.07*math.sin(2*a+.6)+.05*math.sin(3*a+2)+.02*math.sin(7*a); PX,PY=3.9,3.1; vs=[(0,0,.03)]; rg=5
-for i in range(1,rg+1): vs+=[(PX*er(6.2831853*j/n)*math.cos(6.2831853*j/n)*i/rg,PY*er(6.2831853*j/n)*math.sin(6.2831853*j/n)*i/rg,.03) for j in range(n)]
-fs=[(0,1+j,1+(j+1)%n) for j in range(n)]+[(1+(i-1)*n+j,1+i*n+j,1+i*n+(j+1)%n,1+(i-1)*n+(j+1)%n) for i in range(1,rg) for j in range(n)]; put('pondice',vs,fs,[[(vs[k][0],vs[k][1]) for k in f] for f in fs])
+# ---- pond, about 7 m across, open water you can swim in; ground is z=0, water at z=WZ, a stony bowl under it and a snowy shore that hides the dug-out ground
+from place import PX,PY,er,PWZ,bowl as pbowl,SHORE
+grp('frozen_pond'); n=40; rings=[0,.22,.45,.65,.80,.90,.97,1.03,1.08]; at=lambda q,j:(PX*er(6.2831853*j/n)*q*math.cos(6.2831853*j/n),PY*er(6.2831853*j/n)*q*math.sin(6.2831853*j/n))
+def skin(m,Q,zf,k0):
+    vs=[(*at(q,j),zf(q)+(.05*noise.noise(V((*at(q,j),3.)))if 0<q<1 else 0)) for q in Q for j in range(n)]; put(m,vs,[(i*n+j,i*n+n+j,i*n+n+(j+1)%n,i*n+(j+1)%n) for i in range(len(Q)-1) for j in range(n)],[[(vs[k][0],vs[k][1]) for k in(i*n+j,i*n+n+j,i*n+n+(j+1)%n,i*n+(j+1)%n)] for i in range(len(Q)-1) for j in range(n)],True)
+skin('dirt',[.001]+rings[1:],pbowl,0)
+vs=[]
+for d,z in((0,.0),(.35,.05),(.9,.045),(1.6,.02),(SHORE,-.10)): vs+=[(PX*er(t)*1.05*math.cos(t)+d*math.cos(t),PY*er(t)*1.05*math.sin(t)+d*math.sin(t),z+.02*noise.noise(V((d,t*3,7.)))) for t in[6.2831853*j/n for j in range(n)]]
+fs=[(i*n+j,i*n+n+j,i*n+n+(j+1)%n,i*n+(j+1)%n) for i in range(4) for j in range(n)]; put('snow',vs,fs,[[(vs[k][0],vs[k][1]) for k in f] for f in fs],True)
 REAL[0]=True; a=0
 while a<6.2:
     s=R(.20,.48); c=(PX*er(a)*1.03*math.cos(a),PY*er(a)*1.03*math.sin(a)); z=R(.5,.8)*s; ball('rock',(*c,z*.3),(s*1.05,s*.72,z),9,6,.35,.7,rz(a+1.57)); random.random()<.75 and snowcap((c[0],c[1],z*1.18),(s*.80,s*.55,z*.28),a+1.57); a+=(s*1.55)/(PX*er(a))
 REAL[0]=False
-for i in range(15): a=R(0,6.28); q=R(.35,.93); snowcap((PX*q*math.cos(a),PY*q*math.sin(a),.032),(R(.3,.8),R(.2,.5),R(.012,.03)),R(0,3))
+for i in range(7): a=R(0,6.28); q=R(.84,.95); ball('pondice',(PX*er(a)*q*math.cos(a),PY*er(a)*q*math.sin(a),PWZ+.006),(R(.25,.6),R(.2,.4),.022),9,4,.3,.5,rz(a))
 def post(x,y,a,h=1.55):   # shepherd's-crook lantern post; lantern hangs towards the ice
     log('logdk',(x,y,-.4),(x,y,h),.055,10,3); c,s=math.cos(a),math.sin(a); tube('iron',[(x,y,h-.25),(x+.02*c,y+.02*s,h+.10),(x+.16*c,y+.16*s,h+.24),(x+.32*c,y+.32*s,h+.16),(x+.34*c,y+.34*s,h+.04)],.013); lantern((x+.34*c-.0,y+.34*s-.17,h-.12),(0,1,0)); ball('snow',(x,y,h+.01),(.075,.075,.04),8,4); snowcap((x,y,.0),(.28,.28,.08))
 for k in range(5): a=.5+k*1.2566; post((PX*er(a)+.55)*math.cos(a),(PY*er(a)+.55)*math.sin(a),a+math.pi)

@@ -35,6 +35,7 @@ for x in(X0,X1,Xb): hull('wing',WOOD,[(x+d,y,z) for d in(-.08,.08) for y,z in((Y
 for s in(-1,1): hull('wing',WOOD,[(x,YM+s*q,2.75+.85*(2.775-q)+d) for x in(-14.5,-1.85) for q in(0,3.2) for d in(0,.35)])
 b('winghearth',STONE,-9.95,-9.2,YM-1.05,YM+1.05,0,4.5)
 for i in range(4): b('bath',STAIR,-12.75,-11.65,9.02,9.43+i*.3,-1.3,-.02-i*.25)
+b('bath',STONE,-13.73,-13.11,9.75,11.25,-1.1,-.60); b('bath',STONE,-12.95,-11.45,11.48,12.08,-1.1,-.60)
 for i in range(14): a=[6.2832*(i+k)/14 for k in(0,1)]; hull('bath',STONE,[(-12.2+q*math.cos(t),10.5+q*1.03*math.sin(t),z) for t in a for q in(1.33,1.7) for z in(-1.2,.22)])
 b('footing',STONE,-5.5,5.5,-7.1,7.2,-1.3,-.5); b('footing',STONE,-14.3,-2,7.2,13,-1.3,-.5)
 

@@ -35,6 +35,10 @@ def walk(name,P):
 ok=[walk('secret door, down the steps, into the armory',[(0,LY0+.75,4),(0,Y0+.6),(0,-2.2),(1.3,-1.9),(1.3,1.3),(0,1.3),(-1.3,1.3),(-1.3,5.0),(1.3,5.0),(1.3,1.3)]),walk('and back up',[(0,-2.2,1),(0,LY0+.75)]),walk('cellar',[(0,1.3,1),(-5.9,1.3),(-5.9,3.4),(-8.9,3.6),(-9.0,.6),(-7.0,-.7),(-5.9,.3),(-5.9,1.3),(-3,1.3)]),walk('workshop',[(0,1.3,1),(5.9,1.3),(5.9,3.7),(7.0,3.4),(7.0,2.35),(9.3,2.3),(9.4,-.3),(9.3,-1.3),(9.3,-.1),(7.0,-.3),(5.9,1.3)])]
 for n,a_,b_,z in(('armory wall',(3,2.5),(7,2.5),1),('cellar end',(-8,1),(-13,1),1),('workshop end',(8,-1.3),(13,-1.3),1),('far wall',(0,5),(0,8),1),('door at the top',(0,-9),(0,-11.5),4),('display case',(-2,3.5),(2,3.5),.5),('stairwell side',(0,-6),(2,-6),2.5),('forge',(8,3.6),(10.5,3.6),.5),('enchanting table',(6.5,1.1),(8,1.1),.5)):
     hit=any(inside(np.array((a_[0]+(b_[0]-a_[0])*t,a_[1]+(b_[1]-a_[1])*t,z))) for t in np.linspace(0,1,300)); print('OK ' if hit else 'BAD','stops you:',n); ok.append(hit)
+from works import WORK
+for g,q,a in UPLACE:
+    if g in WORK and WORK[g][1][0][2]==0:
+        for m in WORK[g][1]: x,y,_=turn([(m[0]/87.5,m[1]/87.5,0)],q,a)[0]; c=[k for h in(.5,1.,1.5) for k in inside(np.array((x,y,q[2]+h)))]; c=[k for k in c if g!='grindstone']; print('OK ' if not c else 'BAD','room to work at',g,c,(round(x,2),round(y,2))); ok.append(not c)
 # nothing may overlap a neighbour or poke through a wall
 bad=[]; 
 for i,(g,q,a) in enumerate(UPLACE):

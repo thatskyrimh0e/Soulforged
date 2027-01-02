@@ -9,10 +9,21 @@ exec(pre)
 S=1.25; H=10.5
 GRP=['x']; PIECES={}; REAL=[False]
 def grp(n,real=False): GRP[0]=n; REAL[0]=real
-MATMAP={'strawb':'straw','straw2':'straw','brown':'leather','steel':'iron','chairdk':'logdk','ice':'glass','beam':'log','beamdk':'logdk','deckside':'deck','stonebk':'rock','stonecap':'rock','tile':'rock','door':'cabdoor','chair':'deck','poolbed':'rock','hide':'leather'}
-SCALE={**{k:(.22,.22) for k in('featred','featblue','featgold')},'blackcloth':(.45,.45),'gold':(.3,.3),'leafy':(.3,.3),**{k:(.35,.35) for k in('bread','apple','cheese','clay','glaze','copper','stew')},'wax':(.4,.4),'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
+MATMAP={'strawb':'straw','straw2':'straw','brown':'leather','steel':'iron','chairdk':'logdk','ice':'glass','beam':'log','beamdk':'logdk','deckside':'deck','stonebk':'rock','stonecap':'rock','door':'plank','cabdoor':'plank','chair':'deck','poolbed':'rock','hide':'leather'}
+SCALE={**{k:(.22,.22) for k in('featred','featblue','featgold')},'blackcloth':(.45,.45),'gold':(.3,.3),'leafy':(.3,.3),**{k:(.35,.35) for k in('bread','apple','cheese','clay','glaze','copper','stew')},'wax':(.4,.4),'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.5,2.5),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(2.6,2.6),'tile':(2.2,2.2),'rock':(1.7,1.7),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
+# Skyrim's own wood: single boards get one painted board, logs and beams use the squared-post part of the farmhouse timber sheet
+WALLB=[(.008,.219),(.238,.438),(.465,.676),(.699,.824),(.848,.992)]; FLOORB=[(.006,.137),(.152,.273),(.297,.422),(.438,.570),(.582,.711),(.723,.848),(.867,.992)]
+def vanilla(m,uv):   # uv in metres: first along the grain, second across it
+    c=[v for f in uv for _,v in f]; lo,w=min(c),max(max(c)-min(c),1e-6)
+    if m in('log','logdk'): k=min(.70,w/1.55); o=.02+R(0,.70-k); return [[(o+(v-lo)/w*k,u/1.9) for u,v in f] for f in uv]
+    if w<=.55: a,b=random.choice(WALLB if m=='plank' else FLOORB); g=lambda v:a+(v-lo)/w*(b-a)
+    else: g=lambda v:v/2.1
+    return [[(g(v),u/2.1) if m=='plank' else (u/2.1,g(v)) for u,v in f] for f in uv]
 def put(m,vs,fs,uv,smooth=False,norm=False):
     if m in('fire','flame','bulb'): return
+    m=MATMAP.get(m,m)
+    if not norm and m in('log','logdk','plank','floor','deck'): uv=vanilla(m,uv); norm=True
+    if m=='logend' and norm: uv=[[(.836+.265*(u-.5),.848+.265*(v-.5)) for u,v in f] for f in uv]
     m=MATMAP.get(m,m); sx,sy=(1,1) if norm else SCALE.get(m,(1,1)); P=PIECES.setdefault((GRP[0],m),[])
     P.append((np.array(vs,float),[tuple(f) for f in fs],[[(u/sx,v/sy) for u,v in f] for f in uv],smooth,R(.86,1.10)))
 def box(m,c,s,rot=None,taper=1,jit=0):   # long pieces get cut up so the baked shading has somewhere to live
@@ -81,7 +92,7 @@ exec(sh); grp('loft'); exec(cutp('# ---------- loft','# ---------- fireplace'));
 LT=[]; grp('front'); exec(cutp('def dragon(','# --- great room').replace('def dragon','def dragon')) if 0 else None
 w_=cutp('# ================= WING','def bunk('); w_=w_.replace("for i in range(38): y=Y0","grp('wingfloor')\nfor i in range(38): y=Y0",1).replace("def wall(a,b,hole","grp('wing')\ndef wall(a,b,hole",1); exec(w_)
 grp('winghearth',True); wf=cutp('fx=X0+.15','LT.append((V((X0+1.05').replace("fx=X0+.15\n",""); exec(wf)
-grp('bath',True); b_=cutp('bcx,bcy=','stones((Xb+.16,Y1-.2,0)'); b_=b_.replace("ball('poolbed',(bcx,bcy,-.95),(1.6,1.65,.85),30,10,.05)","box('poolbed',(bcx,bcy,-1.12),(3.5,3.6,.2))").replace('for k in range(3):','for k in range(5):').replace('1.5-k*.03','1.5').replace('1.55-k*.03','1.55'); b_=re.sub(r"put\('pool'.*?\n","",b_); b_=re.sub(r"for i in range\(7\): candle.*?\n","",b_); exec(b_); grp('bath'); [box('rock',(-12.2,9.1+(.33+i*.3)/2,-.02-i*.25-.15),(1.1,.33+i*.3,.3)) for i in range(4)]; stones((Xb+.16,Y1-.2,0),(0,-1,0),(0,0,1),5.2,2.7,None,.1)
+grp('bath',True); b_=cutp('bcx,bcy=','stones((Xb+.16,Y1-.2,0)'); b_=b_.replace("ball('poolbed',(bcx,bcy,-.95),(1.6,1.65,.85),30,10,.05)","box('poolbed',(bcx,bcy,-1.12),(3.5,3.6,.2))").replace('for k in range(3):','for k in range(5):').replace('1.5-k*.03','1.5').replace('1.55-k*.03','1.55'); b_=re.sub(r"put\('pool'.*?\n","",b_); b_=re.sub(r"for i in range\(7\): candle.*?\n","",b_); exec(b_); grp('bath'); [box('rock',(-12.2,9.1+(.33+i*.3)/2,-.02-i*.25-.15),(1.1,.33+i*.3,.3)) for i in range(4)]; box('rock',(-13.42,10.5,-.84),(.62,1.5,.48)); box('rock',(-12.2,11.78,-.84),(1.5,.60,.48)); stones((Xb+.16,Y1-.2,0),(0,-1,0),(0,0,1),5.2,2.7,None,.1)
 # ---- stable
 def needles(c,n,s,m='straw',l=.2):   # loose straw: a low mound plus some stray stalks
     c=V(c); s=V(s)
