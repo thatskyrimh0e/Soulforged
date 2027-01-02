@@ -240,7 +240,7 @@ grp('bath_bench'); box('plank',(0,0,.42),(.40,1.0,.05)); [box('logdk',(0,y,.2),(
 for k,(y,z) in enumerate(((-.27,.515),(-.11,.515),(-.19,.645))):   # rolled towels
     m=('linen','silvercloth','linen')[k]; c=(0,y,z); P=[((.072-.0092*t)*math.cos(t*2.2),(.072-.0092*t)*math.sin(t*2.2)) for t in[i*.33 for i in range(22)]]; sheet(m,lambda u,v:(-.17+.34*u,c[1]+P[round(v*21)][0],c[2]+P[round(v*21)][1]),4,21,.006)
 for i in range(3): cush(('linen','woolblue','linen')[i],(0,.24,.465+i*.042),(.165,.14,.024),rz((0,.06,-.04)[i]),.25,.7,n=28,k=8,wr=.004)
-exec(re.search(r'def barrel\(.*?\n(?=\S)',SRC,re.S)[0]); grp('bath_bucket'); barrel((0,0,0),.17,.30,'plank',False); ball('water',(0,0,.235),(.13,.13,.004),14,4); tube('iron',[(.155*math.cos(t),0,.27+.17*math.sin(t)) for t in[math.pi*i/14 for i in range(15)]],.008); log('plank',(.05,.05,.20),(.17,.10,.50),.013,7,2,.02)
+grp('bath_bucket'); barrel((0,0,0),.17,.30,'plank',False); ball('water',(0,0,.235),(.13,.13,.004),14,4); tube('iron',[(.155*math.cos(t),0,.27+.17*math.sin(t)) for t in[math.pi*i/14 for i in range(15)]],.008); log('plank',(.05,.05,.20),(.17,.10,.50),.013,7,2,.02)
 # ---- kitchen
 def lathe(m,c,P,n=18,jag=0):   # a turned shape: P is [(radius,height)...] from the bottom outside, up, and back down inside
     o=R(0,9); vs=[(c[0]+r*math.cos(6.2831853*j/n)*(1+jag*noise.noise(V((j,z*9,o)))),c[1]+r*math.sin(6.2831853*j/n),c[2]+z) for r,z in P for j in range(n)]; L=[0]

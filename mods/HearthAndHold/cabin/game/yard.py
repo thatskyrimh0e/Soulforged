@@ -142,4 +142,65 @@ def nod(L,sc):   # a long curved blade (or its scabbard), lying along x
 moved(lambda:nod(1.12,False),I,(.14,-.235,.80)); lathe('iron',(0,0,0),[(0,-.006),(.052,-.006),(.052,.006),(0,.006)],18); P_=PIECES['sword_stand','iron'][-1]; P_[0][:]=[(z-.425,-.235+y,.87+x) for x,y,z in P_[0]]; log('woolrust',(-.43,-.235,.872),(-.76,-.235,.945),.019,8,4,.04,cap='woolrust'); ball('copper',(-.77,-.235,.948),(.02,.022,.022),8,6)
 moved(lambda:nod(1.16,True),I,(.05,-.235,.52)); [box('copper',(x,-.235,.52+.085*4*((x-.05)/1.16)**2),(.035,.046,.068)) for x in(-.48,.05,.58)]; [box('logdk',(s*.42,-.235,z),(.06,.13,.035)) for s in(-1,1) for z in(.835,.505)]; [box('logdk',(s*.42,-.29,z+.025),(.06,.025,.07)) for s in(-1,1) for z in(.835,.505)]
 box('rock',(.25,-.20,.105),(.24,.09,.05),rz(.15)); cush('linen',(-.10,-.19,.10),(.12,.08,.02),rz(.3),.4,.6,n=20,k=6,wr=.01); lathe('clay',(-.36,-.20,.08),[(0,0),(.035,0),(.045,.05),(.02,.08),(.022,.10),(0,.10)],12)
+# ---- Val Serano's corner: a pirate lives here
+def cutlass():   # lies along x, point to +x
+    vs=[];n=18;L=.80
+    for i in range(n+1):
+        t=i/n; x=L*t; z=.13*t*t; w=(.026+.012*math.sin(math.pi*min(1,t*1.1)))*(1 if t<.85 else max(.03,(1-t)/.15))
+        for a,b_ in((w,0),(0,.006),(-w,0),(0,-.006)): vs.append((x,b_,z+a))
+    fs=[(i*4+j,i*4+4+j,i*4+4+(j+1)%4,i*4+(j+1)%4) for i in range(n) for j in range(4)]; f=fs[0]; q=(V(vs[f[2]])-V(vs[f[0]])).cross(V(vs[f[3]])-V(vs[f[1]])); ou=(V(vs[f[0]])+V(vs[f[2]]))/2-V((vs[f[0]][0],0,0)); fs=fs if q.dot(ou)>0 else [g[::-1] for g in fs]; put('silver',vs,fs,[[(vs[k][0],(k%4)*.02) for k in g] for g in fs])
+    log('leather',(-.005,0,0),(-.14,0,-.012),.017,8,3,.05,cap='leather'); ball('gold',(-.155,0,-.014),(.024,.022,.024),9,7); ball('gold',(0,0,0),(.016,.055,.062),12,8); tube('gold',[(.0,0,-.055),(-.05,0,-.085),(-.11,0,-.075),(-.155,0,-.02)],.009)
+grp('ship_wheel'); [(moved(cutlass,ry(-1.5708)@(I if s<0 else rx(math.pi)),(s*.84,-.06,-.36)),[box('iron',(s*.84,-.03,z),(.05,.06,.02)) for z in(-.395,.05)]) for s in(-1,1)]
+def wh():
+    torus('deck',(0,0,0),.42,.036,n=40,k=10); torus('gold',(0,0,.034),.42,.010,n=40,k=6); torus('logdk',(0,0,0),.20,.018,n=28); lathe('logdk',(0,0,0),[(.0,-.05),(.10,-.05),(.11,0),(.10,.045),(0,.05)],20); lathe('gold',(0,0,.045),[(.07,0),(.055,.02),(.02,.03),(0,.032)],16)
+    for i in range(8):
+        a=i*.7854; M=rz(a)@ry(1.5708); moved(lambda:lathe('deck',(0,0,0),[(0,.08),(.018,.08),(.022,.16),(.014,.20),(.024,.30),(.018,.40),(.018,.45),(.013,.47),(.026,.52),(.024,.57),(.012,.61),(0,.615)],10),M); ball('gold',(.42*math.cos(a+.39),.42*math.sin(a+.39),.036),(.013,.013,.010),7,5)
+moved(wh,SH,(0,-.16,0)); log('iron',(0,0,0),(0,-.13,0),.03,8,1,0)
+grp('sea_chest')   # open and spilling over; back at y=0
+CW,CD,CH=.50,.30,.40
+[box('plank',(0,y,CH/2+.03),(2*CW,.035,CH)) for y in(-.07,-.07-2*CD)]; [box('plank',(s*(CW-.018),-.07-CD,CH/2+.03),(.035,2*CD,CH)) for s in(-1,1)]; box('logdk',(0,-.07-CD,.03),(2*CW+.05,2*CD+.06,.06))
+for x in(-.42,.42): [box('iron',(x,y,CH/2+.03),(.06,.012,CH+.01)) for y in(-.048,-.092-2*CD)]
+[box('iron',(s*(CW+.003),y,CH/2+.03),(.012,.06,CH+.01)) for s in(-1,1) for y in(-.12,-.62)]; box('gold',(0,-.095-2*CD,.34),(.13,.016,.14)); [torus('strawb',(s*(CW+.02),-.07-CD,.27),.075,.013,ry(1.5708),14,6) for s in(-1,1)]
+k=10; RL=CD+.01   # lid, tipped back against the wall
+def lid():
+    for q_,m in((RL,'plank'),(RL-.03,'logdk')):
+        v=[(x,RL-q_*math.cos(math.pi*i/k)-RL,q_*.62*math.sin(math.pi*i/k)) for x in(-CW,CW) for i in range(k+1)]
+        for i in range(k): f=(i,i+1,k+2+i,k+1+i); f=f if m=='plank' else f[::-1]; n_=(V(v[f[2]])-V(v[f[0]])).cross(V(v[f[3]])-V(v[f[1]])); out=V((0,-math.cos(math.pi*(i+.5)/k),math.sin(math.pi*(i+.5)/k))); ok=(n_.dot(out)>0)==(m=='plank'); f=f if ok else f[::-1]; put(m,v,[f],[[(v[j][0],(j%(k+1))*.09) for j in f]])
+    for s in(-1,1): P=[(s*CW,-RL*math.cos(math.pi*i/k),RL*.62*math.sin(math.pi*i/k)) for i in range(k+1)]; f=tuple(range(k+1)); [put('plank',P,[g],[[(P[i][1],P[i][2]) for i in g]]) for g in(f,f[::-1])]
+    [box('iron',(x,-(RL+.006)*math.cos(math.pi*(i+.5)/k),(RL+.006)*.62*math.sin(math.pi*(i+.5)/k)),(.06,.100,.010),rx(math.atan2(.62*math.cos(math.pi*(i+.5)/k),math.sin(math.pi*(i+.5)/k)))) for x in(-.42,.42) for i in range(k)]
+moved(lid,rx(-1.72),(0,-.10,CH+.35))
+cush('gold',(0,-.07-CD,.305),(.455,.255,.14),I,.45,.9,n=40,k=12,wr=.035)
+coin=lambda x,y,z,a,b_:moved(lambda:lathe('gold',(0,0,0),[(0,-.004),(.022,-.004),(.022,.004),(0,.004)],8),rz(a)@rx(b_),(x,y,z))
+for i in range(380): x,y=R(-.43,.43),R(-.235,.235); coin(x,y-.37,.335+.125*(1-abs(x/.47)**2.5)*(1-abs(y/.27)**2.5)+R(-.005,.02),R(0,6),R(-.7,.7))
+for i in range(24): x,y=R(-.62,.66),R(-1.02,-.74); coin(x,y,.006,R(0,6),R(-.05,.05))
+for i in range(4): [coin(.30+.055*(i%2),-.86-.05*(i//2),.006+j*.0085,0,0) for j in range((7,4,5,9)[i])]
+for x,y,s in((-.25,-.48,1),(.12,-.32,1.2),(.28,-.50,.9),(-.05,-.55,.8)): lathe('gem',(x,y,.44),[(0,-.02),(.018*s,0),(.028*s,.018),(.018*s,.032),(0,.034)],8)
+lathe('silver',(-.16,-.28,.43),[(0,0),(.05,0),(.045,.012),(.012,.03),(.012,.08),(.045,.11),(.055,.17),(.050,.17),(.040,.115),(0,.10)],16); tube('wax',[(.02+.42*t,-.66-.05*math.sin(t*9),(.47+.02*math.sin(t*14)) if t<.7 else .47-(t-.7)*.9) for t in[i/30 for i in range(31)]],.008,6)
+def hat(c,a):   # a tricorn
+    def f():
+        ball('leather',(0,0,.045),(.122,.135,.125),18,10,0,.8)
+        def brim(u,v,d=0):   # turned up on three sides
+            t=6.2831853*u; up=(.5+.5*math.cos(3*t))**.8; r=.10+(.235*(1-.24*up)+.03*(1-up)-.10)*v**(1+.5*up); return (r*math.cos(t),r*math.sin(t),.022+.125*up*v**1.6-.004*(1-up)*v)
+        sheet('leather',brim,72,7,.009)
+        tube('gold',[brim(j/72,1) for j in range(73)],.007,6); cards('lav_t',(-.03,.10,.07),5,.24,.11,.55,301,False)
+    moved(f,rz(a),c)
+grp('rum_barrel'); barrel((0,0,0),.31,.80,'log'); lathe('deck',(0,0,.80),[(0,-.03),(.255,-.03),(.255,.0),(0,.0)],22)
+sheet('linen',lambda u,v:(-.20+.40*u,-.17+.30*v,.806+.03*max(0,abs(u-.5)*2-.75)**1.0*4*.5+.002*math.sin(u*20)),16,8,.004); tube('leather',[(-.14,-.10,.811),(-.08,-.02,.811),(-.02,-.06,.811),(.04,.03,.811),(.10,.05,.811)],.0025,4); [box('woolrust',(.10,.05,.812),(.045,.010,.004),rz(a)) for a in(.785,-.785)]
+moved(lambda:lathe('gold',(0,0,0),[(0,0),(.020,0),(.020,.10),(.024,.10),(.024,.11),(.025,.11),(.025,.20),(.029,.20),(.029,.21),(.030,.21),(.030,.31),(.034,.31),(.034,.335),(.026,.335),(0,.325)],14),rz(.5)@ry(1.5708),(-.13,-.16,.838))
+lathe('gold',(.13,-.06,.812),[(0,0),(.040,0),(.043,.018),(.036,.018),(0,.012)],16); box('woolrust',(.13,-.06,.828),(.055,.007,.003),rz(.7))
+lathe('glaze',(-.09,.15,.80),[(0,0),(.052,0),(.056,.03),(.054,.11),(.020,.17),(.018,.23),(.023,.235),(0,.24)],16); log('deck',(-.09,.15,1.03),(-.09,.15,1.06),.014,8,1,0); lathe('gold',(.05,.17,.80),[(0,0),(.035,0),(.01,.02),(.01,.05),(.034,.07),(.036,.115),(.031,.115),(.02,.07),(0,.065)],14); hat((.14,.16,.80),.5) if 0 else None
+grp('pirate_hat'); hat((0,0,0),0)
+grp('anchor'); tube('iron',[(0,0,.14),(0,-.0,1.10)],.032,8); torus('iron',(0,0,1.18),.075,.016,SH,18,7); log('deck',(-.30,0,.98),(.30,0,.98),.035,10,3,.02); tube('iron',[(.38*math.sin(t),0,.50-.40*math.cos(t)) for t in[-1.15+2.3*i/16 for i in range(17)]],.030,8)
+for s in(-1,1): moved(lambda:lathe('iron',(0,0,0),[(0,-.03),(.075,-.02),(.060,.06),(0,.17)],4),Matrix(((1,0,0),(0,.45,0),(0,0,1))),(s*.345,0,.335))
+tube('strawb',[(.05*math.cos(i*.6)+.0,.05*math.sin(i*.6),.60+i*.014) for i in range(24)],.014); [torus('strawb',(.46,-.10,.022+.036*k),.20-.006*k,.020,n=30,k=7) for k in range(5)]; tube('strawb',[(.05,-.05,.60),(.16,-.12,.35),(.28,-.16,.19)],.016)
+grp('ship_bottle'); [box('logdk',(s*.13,0,.035),(.03,.13,.07)) for s in(-1,1)]; box('logdk',(0,0,.012),(.34,.14,.024)); moved(lambda:lathe('glass',(0,0,0),[(0,-.21),(.085,-.20),(.098,-.17),(.098,.12),(.035,.20),(.028,.28),(.034,.285),(.030,.29),(0,.29)],22),ry(1.5708),(0,0,.155)); log('deck',(.27,0,.155),(.31,0,.155),.026,10,1,0)
+sheet('woolblue',lambda u,v:(-.17+.28*u,-.055+.11*v,.100+.006*math.sin(u*18)*math.cos(v*9)),16,8,.004)
+vs=[];n=10
+for i in range(n+1):
+    t=i/n; x=-.10+.19*t; w=.026*(1-(2*t-1.0)**2*(.25 if t<.5 else 1))+.001; zt=.138+.016*(2*t-1)**2; vs+=[(x,-w,zt),(x,0,.104),(x,w,zt)]
+fs=[(i*3+j,i*3+3+j,i*3+4+j,i*3+1+j) for i in range(n) for j in(0,1)]; [put('deck',vs,[g for g in(f,f[::-1])],[[(vs[k_][0]*3,vs[k_][2]*3) for k_ in g] for g in(f,f[::-1])]) for f in fs]
+for x,h_,w in((-.055,.085,.034),(.0,.105,.042),(.05,.085,.034)):
+    log('logdk',(x,0,.13),(x,0,.135+h_),.0022,5,1,0)
+    for z0,z1,q in((.145,.145+h_*.45,1),(.150+h_*.48,.135+h_*.92,.75)): sheet('linen',lambda u,v:(x+(u-.5)*2*w*q*.80+.012*math.sin(math.pi*v)*.6,(u-.5)*2*w*q*.6-.012*math.sin(math.pi*v)*.8,z0+(z1-z0)*v),6,5,.001)
+log('logdk',(.085,0,.145),(.135,0,.165),.002,5,1,0); box('soot',(.0,-.008,.243),(.001,.018,.010)) if 0 else None
 if __name__=='__main__': exec(_main.replace('furn.pkl','yard.pkl').replace("if __name__=='__main__':","if 1:",1))

@@ -32,4 +32,6 @@ def _y():
     for s in(-1,1): L+=[(WOOD,bx(*sorted((s*2.0,s*2.12)),-1.9,1.9,0,1.05)),(WOOD,bx(*sorted((s*.70,s*2.1)),-1.9,-1.8,0,1.05)),(WOOD,[(x,y,z+d) for x in sorted((s*.68,s*.78)) for y,z in((-2,0),(-6.7,-2.95)) for d in(-.2,.95)])]+[(WOOD,bx(s*2.05-.15,s*2.05+.15,y-.15,y+.15,-3.3,-.2)) for y in(-1.85,1.85)]
     F['shrine']=[(STN,bx(-.6,.6,.25,.85,-.2,2.2)),(STN,bx(-.68,.68,-.33,.23,-.1,.6))]; F['sword_stand']=[(WOOD,bx(-.65,.65,-.30,0,0,.95))]; return F
 FSOLID.update(_y()); PLACE+=YPLACE
+VAL=[('ship_wheel',(-5.03,-5.35,1.98),1.5708),('sea_chest',(-5.03,-5.35,0),1.5708),('rum_barrel',(-4.68,-6.42,0),.9),('pirate_hat',(-4.50,-2.55,2.15),1.2),('anchor',(-3.95,-6.72,0),0),('ship_bottle',(-4.55,-3.05,2.15),1.5708)]; PLACE+=VAL
+FSOLID.update({'sea_chest':[(WOOD,bx(-.53,.53,-.72,-.04,0,.46)),(WOOD,bx(-.5,.5,-.25,0,.4,1.05))],'rum_barrel':[(WOOD,ring(.31,.31,0,.81))],'anchor':[(WOOD,bx(-.4,.4,-.06,.06,0,1.1)),(WOOD,[(x+.46,y-.10,z) for x,y,z in ring(.2,.2,0,.18,8)])]})
 def turn(P,pos,a): c,s=math.cos(a),math.sin(a); return [(pos[0]+x*c-y*s,pos[1]+x*s+y*c,pos[2]+z) for x,y,z in P]

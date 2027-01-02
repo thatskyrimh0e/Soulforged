@@ -10,7 +10,7 @@ S=1.25; H=10.5
 GRP=['x']; PIECES={}; REAL=[False]
 def grp(n,real=False): GRP[0]=n; REAL[0]=real
 MATMAP={'strawb':'straw','straw2':'straw','brown':'leather','steel':'iron','chairdk':'logdk','ice':'glass','beam':'log','beamdk':'logdk','deckside':'deck','stonebk':'rock','stonecap':'rock','tile':'rock','door':'cabdoor','chair':'deck','poolbed':'rock','hide':'leather'}
-SCALE={'leafy':(.3,.3),**{k:(.35,.35) for k in('bread','apple','cheese','clay','glaze','copper','stew')},'wax':(.4,.4),'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
+SCALE={'gold':(.3,.3),'leafy':(.3,.3),**{k:(.35,.35) for k in('bread','apple','cheese','clay','glaze','copper','stew')},'wax':(.4,.4),'silvercloth':(.4,.4),'silver':(.6,.6),'straw':(.8,.8),'dirt':(2.2,2.2),'leather':(.6,.6),'log':(1.7,.85),'logdk':(1.7,.85),'plank':(1.8,.9),'floor':(1.8,.9),'deck':(1.7,.85),'stone':(1.75,1.75),'rock':(1.3,1.3),'metal':(2,2),'snow':(2.5,2.5),'cabdoor':(1.7,.85),'iron':(.5,.5),'soot':(1,1),'glow':(1,1),'glass':(3,3)}
 def put(m,vs,fs,uv,smooth=False,norm=False):
     if m in('fire','flame','bulb'): return
     m=MATMAP.get(m,m); sx,sy=(1,1) if norm else SCALE.get(m,(1,1)); P=PIECES.setdefault((GRP[0],m),[])
@@ -66,6 +66,12 @@ def stones(org,u,v,w,h,skip=None,t=.16,sz=(.22,.5)):
                 for di,dj,(a0,b0),(a1,b1) in((1,0,(1,0),(1,1)),(-1,0,(0,1),(0,0)),(0,1,(1,1),(0,1)),(0,-1,(0,0),(1,0))):
                     if not on(i+di,j+dj): A=((i+a0)*gx,(j+b0)*gy); B_=((i+a1)*gx,(j+b1)*gy); o=len(vs); vs+=[P(*A,T),P(*A,-.1),P(*B_,-.1),P(*B_,T)]; fs.append((o,o+1,o+2,o+3)); uv.append([(A[0]+ou,-A[1]),(A[0]+ou+(.17 if di else 0),-A[1]-(.17 if dj else 0)),(B_[0]+ou+(.17 if di else 0),-B_[1]-(.17 if dj else 0)),(B_[0]+ou,-B_[1])])
     put('stone',vs,fs,uv); m2=[tuple(V(p)-n*(2*(V(p)-org).dot(n))) for p in vs]; put('stone',m2,[f[::-1] for f in fs],[u_[::-1] for u_ in uv])
+def barrel(c,rr=.3,h=.85,m='log',lid=True):   # staves, lid, and iron bands that sit just proud of the wood
+    n=20; prof=lambda t:rr*(.82+.18*math.sin(math.pi*t)); ring=lambda q,z:[(c[0]+q*math.cos(6.2831853*j/n),c[1]+q*math.sin(6.2831853*j/n),c[2]+z) for j in range(n)]
+    def turned(mm,P,du): vs=[v for q,z in P for v in ring(q,z)]; put(mm,vs,[(i*n+j,i*n+(j+1)%n,i*n+n+(j+1)%n,i*n+n+j) for i in range(len(P)-1) for j in range(n)],[[(P[i][1],j*du),(P[i][1],j*du+du),(P[i+1][1],j*du+du),(P[i+1][1],j*du)] for i in range(len(P)-1) for j in range(n)],True)
+    turned(m,[(prof(i/10),h*i/10) for i in range(11)],.09)
+    if lid: v=ring(rr*.82,h-.03); put('plank',v,[tuple(range(n))],[[(p[0],p[1]) for p in v]])
+    for t in(.10,.33,.67,.90): w=.020; z=h*t; turned('iron',[(prof(t-w/h)-.01,z-w),(prof(t-w/h)+.006,z-w),(prof(t+w/h)+.006,z+w),(prof(t+w/h)-.01,z+w)],.05)
 # ------------------------------------------------ take just the shell out of the full model
 cutp=lambda a,b:SRC[SRC.index(a):SRC.index(b,SRC.index(a))]
 sh=cutp('# ---------- shell','# ---------- loft')
@@ -84,7 +90,7 @@ def needles(c,n,s,m='straw',l=.2):   # loose straw: a low mound plus some stray 
         a=R(0,6.283); q=math.sqrt(random.random()); p_=V((c.x+s.x*q*math.cos(a),c.y+s.y*q*math.sin(a),c.z+max(.05,s.z)*math.sqrt(max(0,1-q*q))*(n>400)+.012)); d=R(0,6.283); u=V((math.cos(d),math.sin(d),R(-.1,.25)))*l*.5; w=V((-math.sin(d),math.cos(d),0))*.012; P=[p_-u-w,p_+u-w,p_+u+w,p_-u+w]; U_=[(0,0),(l,0),(l,.03),(0,.03)]; put('strawb',[tuple(x) for x in P],[(0,1,2,3),(3,2,1,0)],[U_,U_[::-1]])
 def tuft(*a,**k): pass
 def fn(n): return re.search(r'def %s\(.*?\n(?=\S)'%n,SRC,re.S)[0]
-for n_ in('curve','dragon','lantern','barrel'): exec(fn(n_))
+for n_ in('curve','dragon','lantern'): exec(fn(n_))
 def both(m,vs,fs,uv,sm=False):   # leather with a little thickness, showing from above and below
     n=[V((0,0,0)) for _ in vs]
     for f in fs:
