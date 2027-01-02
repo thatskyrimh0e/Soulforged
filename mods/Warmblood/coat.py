@@ -3,9 +3,9 @@ import numpy as np
 from shape import sm,pr,G,AX,NO,N0,HA,HN,H0
 lin=lambda c: np.where(np.array(c)/255<=.04045,np.array(c)/255/12.92,((np.array(c)/255+.055)/1.055)**2.4)
 un=lambda v: v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-9)
-def smooth_noise(p,f,seed):   # soft 3D noise, so both sides and every seam agree
+def smooth_noise(p,f,seed):   # soft 3D noise, so both sides and every seam agree. Worked out on a smaller picture: it has no fine detail
     r=np.random.default_rng(seed); o=np.zeros(p.shape[:-1],np.float32)
-    for k in range(7): d=r.normal(0,1,3); o+=np.sin((p@(d/np.linalg.norm(d)))*f*r.uniform(.6,1.5)+r.uniform(0,6.28)).astype(np.float32)
+    for k in range(7): d=r.normal(0,1,3); d=(d/np.linalg.norm(d)*f*r.uniform(.6,1.5)).astype(np.float32); o+=np.sin(p[...,0]*d[0]+p[...,1]*d[1]+p[...,2]*d[2]+np.float32(r.uniform(0,6.28)))
     return o/2.6
 def flow(p):   # which way the hair lies
     x,y,z=np.moveaxis(p,-1,0); d=np.zeros(p.shape,np.float32); d[...,1]=-1; d[...,2]=-.28
@@ -24,23 +24,33 @@ def raster(P,N,F,uv,W,H):   # for every dot of the picture: where on the horse i
         Xi=(X[m]-.5).astype(int)%W; Yi=(Y[m]-.5).astype(int)%H; B=np.stack([u[m],v[m],g[m]],-1); q=P[F[k]]; pos[Yi,Xi]=B@q; nor[Yi,Xi]=B@N[F[k]]; E=np.stack([q[1]-q[0],q[2]-q[0]]); J[Yi,Xi]=(np.stack([t[1]-t[0],t[2]-t[0]],1)@np.linalg.pinv(E.T)).astype(np.float32)
     return pos,un(nor),J
 def strands(D,ok,L,seed,grain=1):   # drags fine dust along the lie of the coat until it becomes hair
-    H,W=ok.shape; r=np.random.default_rng(seed); n=r.random((H//grain+1,W//grain+1)).astype(np.float32); n=np.kron(n,np.ones((grain,grain),np.float32))[:H,:W]; acc=n.copy(); cnt=1; yy,xx=np.nonzero(ok); tot=n[yy,xx].copy()
-    for s in(-1,1):
-        fx,fy=xx.astype(np.float32),yy.astype(np.float32)
-        for k in range(L):
-            i,j=fy.astype(np.int32)%H,fx.astype(np.int32)%W; d=D[i,j]; fx+=s*d[:,0]; fy+=s*d[:,1]; tot+=n[fy.astype(np.int32)%H,fx.astype(np.int32)%W]; cnt+=.5
-    o=np.zeros((H,W),np.float32); t=tot/(2*L+1); o[yy,xx]=np.clip((t-t.mean())/t.std(),-2.4,2.4); return o
-def spread(a,ok,n=16):   # bleed past the edges so seams never show
-    a=a.copy(); ok=ok.copy()
+    if grain>1:   # soft locks need no more than a smaller picture
+        o=strands(D[::grain,::grain],ok[::grain,::grain],L//grain,seed); o=np.repeat(np.repeat(o,grain,0),grain,1)[:ok.shape[0],:ok.shape[1]]
+        for a in(0,1): o=(np.roll(o,1,a)+2*o+np.roll(o,-1,a))/4
+        return o
+    H,W=ok.shape; n=np.random.default_rng(seed).random(H*W,dtype=np.float32); ids=np.flatnonzero(ok).astype(np.int32); DX=D[...,0].ravel().astype(np.float32); DY=D[...,1].ravel().astype(np.float32); tot=n[ids].copy(); hm,wm=H-1,W-1   # sizes are powers of two, so wrapping is a quick mask
+    def run(part):
+        t=np.zeros(len(part),np.float32)
+        for s in(-1,1):
+            k=part; fx=(part&wm).astype(np.float32)+.5; fy=(part//W).astype(np.float32)+.5
+            for _ in range(L): fx+=s*DX.take(k); fy+=s*DY.take(k); k=(np.floor(fy).astype(np.int32)&hm)*W+(np.floor(fx).astype(np.int32)&wm); t+=n.take(k)
+        return t
+    from concurrent.futures import ThreadPoolExecutor as TP
+    with TP(6) as ex: tot+=np.concatenate(list(ex.map(run,np.array_split(ids,48))))
+    t=tot/(2*L+1); o=np.zeros(H*W,np.float32); o[ids]=np.clip((t-t.mean())/t.std(),-2.4,2.4); return o.reshape(H,W)
+def spread(a,ok,n=16):   # bleed past the edges so seams never show. Only the growing edge is touched, so it is quick
+    H,W=ok.shape; c=a.shape[-1]; a=a.reshape(-1,c).copy(); k=ok.ravel().copy(); near=lambda i: (i-i%W+(i+1)%W,i-i%W+(i-1)%W,(i+W)%(H*W),(i-W)%(H*W)); o=ok; e=np.flatnonzero(o&~(np.roll(o,1,0)&np.roll(o,-1,0)&np.roll(o,1,1)&np.roll(o,-1,1)))
     for _ in range(n):
-        s=np.zeros_like(a); c=np.zeros(ok.shape,np.float32)
-        for dy,dx in((0,1),(0,-1),(1,0),(-1,0)): m=np.roll(ok,(dy,dx),(0,1)); s+=np.roll(a,(dy,dx),(0,1))*m[...,None]; c+=m
-        k=(~ok)&(c>0); a[k]=s[k]/c[k][:,None]; ok|=k
-    return a,ok
+        t=np.unique(np.concatenate(near(e))); t=t[~k[t]]
+        if not len(t): break
+        v=np.zeros((len(t),c),np.float32); m=np.zeros(len(t),np.float32)
+        for q in near(t): g=k[q]; v+=a[q]*g[:,None]; m+=g
+        a[t]=v/m[:,None]; k[t]=True; e=t
+    return a.reshape(H,W,c),k.reshape(H,W)
 def paint(P,N,F,uv,old,oldn,W=4096,H=2048,seed=3):
     """old, oldn: the existing colour and bump pictures at W x H, used for the mouth and the veins. Colours are linear."""
-    pos,nor,J=raster(P,N,F,uv,W,H); ok=~np.isnan(pos[...,0]); pos=np.nan_to_num(pos); x,y,z=np.moveaxis(pos,-1,0); ax=np.abs(x)
-    d=flow(pos); d+=.20*np.stack([smooth_noise(pos,.16,k) for k in(1,2,3)],-1); d=un(d-nor*(d*nor).sum(-1,keepdims=True)); D=np.einsum('hwij,hwj->hwi',J,d); D/=np.linalg.norm(D,axis=-1,keepdims=True)+1e-6
+    pos,nor,J=raster(P,N,F,uv,W,H); ok=~np.isnan(pos[...,0]); pos=np.nan_to_num(pos).astype(np.float32); x,y,z=np.moveaxis(pos,-1,0); ax=np.abs(x)
+    d=flow(pos); d+=.20*np.stack([smooth_noise(pos,.16,k) for k in(1,2,3)],-1); d=un(d-nor*(d*nor).sum(-1,keepdims=True)); d=d.astype(np.float32); D=(J*d[...,None,:]).sum(-1); del J; D/=np.linalg.norm(D,axis=-1,keepdims=True)+1e-6
     hair=strands(D,ok,13,seed); lock=strands(D,ok,30,seed+1,2); fine=.75*hair+.32*lock; lo=smooth_noise(pos,.10,5); mid=smooth_noise(pos,.32,6)
     q=pos[...,1:]; a=(q-H0)@HA; h=(q-H0)@HN; head=sm(90,97,y)*(z>100)
     C=lambda *c: lin(c).astype(np.float32); mix=lambda A,B,t: A*(1-t[...,None])+B*t[...,None]
