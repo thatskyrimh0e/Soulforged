@@ -268,45 +268,92 @@ for i,z in enumerate(zs):
     r=[]
     for j in range(33): a=2*math.pi*j/32; p=L(min(z,BTOP+.3),a,1,1)*.72+L(min(z,BTOP+.3),a,1)*.28; q=L(z,a,1,1)-L(z,a+math.pi,1,1); q/=np.linalg.norm(q); w=.10*math.exp(-((z-29)/4)**2)*math.sin(z*2.6+math.sin(a)*2)+.13*math.exp(-((z-13.5)/2.5)**2)*math.sin(z*3.4+math.cos(a)*1.5); r.append(p+q*((.10 if i==0 else max(.4,BT(z)))+w))
     sh.append(r)
-both=sh+foot; l=0; UU=[]
-for i,r in enumerate(both): l+=np.linalg.norm(A(r).mean(0)-A(both[i-1]).mean(0)) if i else 0; UU.append([(j/32*2,l/15) for j in range(33)])
-sole=lambda p:.5+.5*min(1,max(0,p[2]-.5)/1.6)
-grid('blk',both,UU,[[sole(p)*(.9 if i>2 else .6) for p in r] for i,r in enumerate(both)],flip=False)
-# sole: the foot's own footprint, a finger thick, with a low heel block
-al=A([p for r in foot for p in r if p[2]<1.1]); fp=[]
-for t in np.linspace(0,2*math.pi,45)[:-1]:
-    fp.append(t)
-mid=A((13.6,-.5)); SC=[]
-for y in np.linspace(al[:,1].min()+.0,al[:,1].max()+.25,26):
-    w=al[abs(al[:,1]-y)<.9]; SC.append((y,w[:,0].min()-.10,w[:,0].max()+.10) if len(w) else None)
-SC=[q for q in SC if q]; n_=len(SC); ys=A([q[0] for q in SC]); lo_=g1(A([q[1] for q in SC]),1.2); hi_=g1(A([q[2] for q in SC]),1.2); tt=(ys-ys[0])/(ys[-1]-ys[0]); nar=np.sqrt(np.clip(1-np.clip((.16-tt)/.16,0,1)**2*.86-np.clip((tt-.80)/.20,0,1)**2.4*.90,0,1)); m_=(lo_+hi_)/2; h_=(hi_-lo_)/2*nar; lp=[(m_[i]+h_[i],ys[i]) for i in range(n_)]+[(m_[i]-h_[i],ys[i]) for i in range(n_-1,-1,-1)]; lp.append(lp[0]); ctr=A(lp[:-1]).mean(0)
-def slab(m,z0,z1,keep=lambda y:True,k=1.0):
-    q=[p for p in lp[:-1] if keep(p[1])]; q.append(q[0]); c=A(q[:-1]).mean(0); g=lambda s,z:[A((c[0]+(x-c[0])*s,c[1]+(y-c[1])*s,z)) for x,y in q]; R=[g(.02,z0),g(.985*k,z0),g(k,z0+.08),g(k,z1-.1),g(.97*k,z1),g(.8,z1)]; grid(m,R,[[(j/8,i*.12) for j in range(len(q))] for i in range(6)],[[.5]*len(q),[.5]*len(q),[.8]*len(q),[.95]*len(q),[.6]*len(q),[.5]*len(q)],flip=True)
-slab('brn',-.32,.46); slab('sblk',-.62,-.26,lambda y:y<-4.9,.97)
-# welt stitches, seams, lacing up the shin, straps, top band
-for i in range(0,len(lp)-1): x,y=lp[i]; c=ctr; d=un(A((x-c[0],y-c[1]))); tube('thread',[A((x-d[0]*.10+e*-d[1]*.22,y-d[1]*.10+e*d[0]*.22,.47)) for e in(-1,1)],.045,3)
-S9=lambda z,a:LB(z,a,1)*.72+(L(z,a,1)+(LB(z,a,1)-L(z,a,1,1)))*.28
-strap('tool',S9,[(BTOP-.55,a) for a in range(-90,276,15)],1.7,.02,.16,3,3); strap('sblk',S9,[(z,-90) for z in np.linspace(BTOP-1.2,11.5,26)],1.0,.00,.14,2,3)
-for s in(1,-1): strap('sbrn',S9,[(z,90+s*np.interp(z,[11,20,30,37],[19,20,17,14])) for z in np.linspace(36.5,11.5,16)],1.15,.00,.16,2,3)
-LZ=np.linspace(15,35.25,10); el=lambda z,s:on(S9,z,90+s*np.interp(z,[11,20,30,37],[19,20,17,14]),.20)
-for i,z in enumerate(LZ): [eyelet(el(z,s),0,0,.24) for s in(1,-1)]
-for i in(0,1,2,3,5,6,7,8):
-    for s in(1,-1):
-        p,q=el(LZ[i],s),el(LZ[i+1],-s); g=lambda t:S9(LZ[i]+(LZ[i+1]-LZ[i])*t,D(90+s*(1-2*t)*np.interp(LZ[i],[11,20,30,37],[19,20,17,14]))); tube('cord',[g(t)+nrm(S9,LZ[i]+(LZ[i+1]-LZ[i])*t,math.pi/2)*(.30+.16*math.sin(math.pi*t)+.07*s*math.exp(-((t-.5)/.15)**2)) for t in np.linspace(0,1,8)],.12,5)
-p=el(LZ[-1],0); [tube('cord',[p(0,0,.35),p(s*.9,.55,.5),p(s*1.5,-.1,.5),p(s*.5,-.25,.5),p(0,0,.45)],.11,5) for s in(1,-1)]; [tube('cord',[p(0,0,.4),p(s*.5,-1.2,.45),p(s*.75,-2.9,.35)],.11,5) for s in(1,-1)]
-for z,w in((12.7,1.3),(24.5,1.6)): strap('sbrn',S9,[(z+.25*math.sin(D(a)),a) for a in range(-90,276,15)],w,.10 if z>20 else .02,.20,3,3); buckle(on(S9,z,18,.40),1.9,w+.55); [eyelet(on(S9,z,a,.36),0,0,.17) for a in(30,38,-2)]; rivet(on(S9,z,8,.36),0,0,.2)
-# strap over the instep and a stitched toe cap, both lying on the foot sections
-def band(m,k0,w,rng=(0,33),off=.10,th=.14):
-    R=[]
-    for u,h in PRO: f=k0+u*w/2; i=int(f); f-=i; R.append([A(foot[i][j%32])*(1-f)+A(foot[i+1][j%32])*f+un(A(foot[i][j%32])-A(foot[i][:-1]).mean(0))*(off+h*th) for j in range(*rng)])
-    R=list(map(list,zip(*R))); ln=[0]
-    for a_,b_ in zip(R,R[1:]): ln.append(ln[-1]+np.linalg.norm(b_[4]-a_[4]))
-    w0=np.linalg.norm(R[0][0]-R[0][-1]); grid(m,R,[[(l_/(4*w0),.5+u/2*.98) for u,h in PRO] for l_ in ln],[[.45,.8,1,.92,.9,.92,1,.8,.45]]*len(R),flip=True)
-band('sbrn',7.0,1.5,(-3,20),.04); band('sblk',14.9,1.0,(-3,20),.0,.10)
+# --- stand the foot up into a stiletto: the foot tips down at the ankle, then the toes lie flat again
+TIP=47.; AY,AZ=-5.95,6.1; BY_,BZ=2.6,1.5; smo=lambda a,b,x:(lambda t:t*t*(3-2*t))(min(1,max(0,(x-a)/(b-a))))
+def tipped(q,phi,psi):
+    q=A(q,float); y,z=q[1],q[2]; c,s=math.cos(D(psi)),math.sin(D(psi)); y,z=BY_+(y-BY_)*c-(z-BZ)*s,BZ+(y-BY_)*s+(z-BZ)*c   # toes up
+    c,s=math.cos(D(phi)),math.sin(D(phi)); return A((q[0],AY+(y-AY)*c+(z-AZ)*s,AZ-(y-AY)*s+(z-AZ)*c))
+psi_=lambda y:(TIP-3)*smo(.2,4.6,y)
+def point(q):   # slim, pointed toe
+    q=A(q,float); u=smo(1.5,9.6,q[1]); xm=np.interp(q[1],FY,FC[:,0]) if q[1]<7 else FC[-1,0]; xm=xm*(1-u)+(FC[-1,0]-.1)*u; q[0]=xm+(q[0]-xm)*(1-.60*u); q[1]+=3.0*u*u; q[2]*=1-.18*u; return q
+ft=[]; TAG[0]='foot'
+for k_,r in enumerate(foot):
+    th_=min(90,9*k_) if k_<11 else 90; phi=TIP*smo(4,58,th_); ft.append([tipped(point(q),phi,psi_(q[1]) if k_>=9 else 0) for q in r])
+# wrinkled, slouching shaft, with the two slits at the knee
+SL=[(lambda a:33.9+1.5*math.cos(D(a-50)),lambda a:31.9-.9*math.cos(D(a-50))),(lambda a:30.3+.9*math.cos(D(a-35)),lambda a:28.6-1.1*math.cos(D(a-35)))]   # upper and lower lip of each slit
+SA=[(-28,104),(-38,88)]; LIP=lambda s,a:(lambda t:max(0,1-t*t))((a-sum(SA[s])/2)/((SA[s][1]-SA[s][0])/2)); lipz=lambda s,a,e:(lambda m,h:m+h*e*LIP(s,a)**.6)((SL[s][0](a)+SL[s][1](a))/2,(SL[s][0](a)-SL[s][1](a))/2)
+zs=[BTOP+.25,BTOP+.3,BTOP,*np.linspace(BTOP-.6,11.4,88)]; sh=[]
+def skin(z,a,o=None):
+    zz=min(z,BTOP+.3); p_=L(zz,a,1,1)*.72+L(zz,a,1)*.28; q=L(z,a,1,1)-L(z,a+math.pi,1,1); q/=np.linalg.norm(q); g=lambda c,s:math.exp(-((z-c)/s)**2)
+    w=(.05+.13*g(44,5)+.10*g(29,5)+.24*g(15.5,5.5))*(math.sin(z*1.75+1.5*math.sin(a+.4)+.7*math.sin(2*a))+.4*math.sin(z*2.7-1.2*math.cos(a)+1)); return p_+q*(max(.4,BT(z))+w+.12*(1+1)*g(15.5,5.5) if o is None else o)
+for i_,z in enumerate(zs): sh.append([skin(z,2*math.pi*j/48,.10 if i_==0 else None) for j in range(49)])
+ft=[[A([np.interp(j/48*32,range(33),[q[c] for q in r]) for c in range(3)]) for j in range(49)] for r in ft]   # same number of points round
+f0=ft[0]; both=sh+ft[1:]; l=0; UU=[]
+for i_,r in enumerate(both): l+=np.linalg.norm(A(r)-A(both[i_-1]),axis=1).mean() if i_ else 0; UU.append([(j/48*2,l/15) for j in range(49)])
+vs=[q for r in both for q in r]; fs=[];uv=[]; cut_=lambda z,a:any(SA[s][0]<a<SA[s][1] and lipz(s,a,-1)<z<lipz(s,a,1) for s in(0,1))
+for i_ in range(len(both)-1):
+    for j in range(48):
+        a=(j+.5)*7.5; a-=360*(a>250)
+        if i_<len(sh)-1 and cut_((zs[i_]+zs[i_+1])/2,a): continue
+        q=[(i_,j),(i_+1,j),(i_+1,j+1),(i_,j+1)]; fs.append([x*49+y for x,y in q]); uv.append([UU[x][y] for x,y in q])
+TAG[0]=''; put('blk',vs,fs,uv,[(.55 if i_<3 else .92) for i_ in range(len(both)) for _ in range(49)])
+S9=lambda z,a:skin(z,a,BT(z)+.03 if z<46 else .44)
+B_='sblk'; bs=lambda pts,w,off=.1,th=.15,n=3:strap(B_,S9,pts,w,off,th,n,4)
+for s in(0,1):   # leather lips round the slits, running on round the leg as straps
+    for e,wd in((1,1.25),(-1,1.25)):
+        pts=[(lipz(s,a,e)+e*.42,a) for a in np.linspace(SA[s][0],SA[s][1],11)]; z0,z1=pts[0][0],pts[-1][0]; a1,a0_=SA[s][1],SA[s][0]+360; pts+=[(z1+(z0-z1)*t+(.5*e+.3)*math.sin(math.pi*t),a1+(a0_-a1)*t) for t in np.linspace(.12,1,8)]; bs(pts,wd,.10 if e>0 else .02)
+    for a in((60,) if s else (20,76)): F=on(S9,lipz(s,a,1)+.42,a,.34); buckle(F,1.5,1.55)
+    for a in((20,30) if s else (36,45)): eyelet(on(S9,lipz(s,a,1)+.42,a,.30),0,0,.15)
+ringz=lambda z,t,ph:[(z+t*math.sin(D(a-ph)),a) for a in range(-90,276,15)]
+strap('tool',S9,ringz(BTOP-.6,0,0),1.5,.04,.15,3,3); bs(ringz(BTOP-2.3,.35,20),1.5); [rivet(on(S9,BTOP-2.3+.35*math.sin(D(a-20)),a,.34),0,0,.17) for a in range(0,360,40)]
+for z,t,ph,w in((38.4,.9,200,1.5),(36.4,-1.1,160,1.3),(26.3,1.3,30,1.4),(24.4,-1.5,10,1.3),(22.6,1.1,60,1.5),(20.1,-1.0,20,1.25),(17.9,1.2,-20,1.35),(15.9,-.9,40,1.2)): bs(ringz(z,t,ph),w,.10+.05*(t>0))   # wrapped round and round
+for z,t,ph,a in((26.3,1.3,30,58),(22.6,1.1,60,30),(17.9,1.2,-20,70),(38.4,.9,200,150)): F=on(S9,z+t*math.sin(D(a-ph)),a,.44); buckle(F,1.5,1.7); [eyelet(on(S9,z+t*math.sin(D(a+d-ph)),a+d,.36),0,0,.15) for d in(-14,-21)]
+# ankle: cords crossed over the front of the foot, tied in a bow with hanging ends
+def onft(k,j,o):   # a spot on the foot: section k, place round it j (0..48, 12 = top)
+    i_=min(int(k),len(ft)-2); f=k-i_; r0,r1=A(ft[i_][:-1]),A(ft[i_+1][:-1]); J=j%48; q=int(J); t=J-q; g=lambda r:r[q]*(1-t)+r[(q+1)%48]*t; p_=g(r0)*(1-f)+g(r1)*f; c=r0.mean(0)*(1-f)+r1.mean(0)*f; return p_+un(p_-c)*o,un(p_-c)
+TAG[0]='foot'
+from scipy.interpolate import CubicSpline
+def curl(P,n): P=A(P); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; return list(CubicSpline(t,P)(np.linspace(0,t[-1],n)))
+def wrap(m,ks,js,w,o=.10,th=.14,n=26,tc=1):   # strap lying on the foot
+    C=[];Nn=[]
+    for t in np.linspace(0,1,n): p_,n_=onft(np.interp(t,np.linspace(0,1,len(ks)),ks),js[0]+(js[1]-js[0])*t,0); C.append(p_); Nn.append(n_)
+    P=[];U=[];l=0
+    for i_ in range(n):
+        t=un(C[min(i_+1,n-1)]-C[max(i_-1,0)]); s=un(np.cross(t,Nn[i_])); N_=un(np.cross(s,t)); l+=np.linalg.norm(C[i_]-C[i_-1]) if i_ else 0; P.append([C[i_]+s*u*w/2+N_*(o+h*th) for u,h in PRO]); U.append([(l/(4*w),.5+u/2*.98) for u,h in PRO])
+    grid(m,P,U,[[.45,.8,1,.92,.9,.92,1,.8,.45]]*n); return C,Nn
+wrap(B_,(1.6,2.6,1.6),(-12,37.2),1.5); wrap(B_,(3.2,8.3,3.2),(-9,33),1.35,.12); wrap(B_,(9.4,10.8,9.4),(-10,34),1.25,.1); wrap(B_,(12.0,13.2,12.0),(-10,34),1.1,.08)
+for k,j in((2.3,3),(6.9,5),(10.4,4)): p_,n_=onft(k,j,.34); F=Fr(p_,n_,(0,-.5,1)); buckle(F,1.35,1.5)
+for s in(1,-1):
+    for k0,k1 in((1.2,4.0),(4.0,6.4),(6.4,8.6)): tube('lace',[onft(k0+(k1-k0)*t,12+s*7*(1-2*t),.34+.16*math.sin(math.pi*t)+.06*s*math.exp(-((t-.5)/.15)**2))[0] for t in np.linspace(0,1,9)],.13,5)
+p_,n_=onft(1.4,12,.55); F=Fr(p_,n_); tube('lace',[F(-.35,0,.1),F(0,.2,.25),F(.35,0,.1),F(0,-.2,.2)],.16,5,closed=True)
+for s in(1,-1): tube('lace',curl([F(s*x,y,z) for x,y,z in((0,0,.1),(1.0,.9,.5),(2.3,1.0,.7),(2.7,.2,.7),(1.9,-.5,.5),(.8,-.3,.3),(0,0,.15))],20),.12,5); tube('lace',[F(s*x,y,z) for x,y,z in((0,0,.1),(.7,-1.0,.5),(1.0,-2.4,.5),(1.35,-3.9,.35))],.11,5); tube('silver',[F(s*1.33,-3.8,.36),F(s*1.48,-4.5,.33)],.13,6)
+# sole: follows the arch, thick under the ball of the foot, then the heel
+al=A([q for r in foot for q in r if q[2]<1.1]); ys=np.linspace(al[:,1].min()+.1,al[:,1].max()-.05,34); lo_=[];hi_=[]; FA=A([q for r in foot for q in r]); BZm=g1(A([FA[abs(FA[:,1]-y)<.8][:,2].min() for y in ys]),1.5)+.10
+for y in ys: w=al[abs(al[:,1]-y)<.9]; lo_.append(w[:,0].min()); hi_.append(w[:,0].max())
+lo_,hi_=g1(A(lo_),1.5),g1(A(hi_),1.5); tt=(ys-ys[0])/(ys[-1]-ys[0]); nar=np.sqrt(np.clip(1-np.clip((.13-tt)/.13,0,1)**2*.93-np.clip((tt-.80)/.20,0,1)**2*.9985,0,1)); m_=(lo_+hi_)/2; h_=(hi_-lo_)/2*nar+.05; waist=1-.34*np.exp(-((tt-.40)/.14)**2); yM=ys[-1]; thk=lambda y:.34+1.35*smo(-2.2,2.4,y)-1.0*smo(yM-3.6,yM,y)**1.3
+def sl(x,y,d): q=point((x,y,float(np.interp(y,ys,BZm))+.28*smo(2,yM,y))); p_=tipped(q,TIP,psi_(y)); n_=tipped(q+A((0,0,-1.)),TIP,psi_(y))-p_; n_=un(n_*(1-smo(-1,2.4,y))+A((0,0,-1.))*smo(-1,2.4,y)); return p_+n_*d
+P=[];U=[];K=[]
+for i_,y in enumerate(ys):
+    w=h_[i_]*waist[i_]; d=thk(y); r=[]
+    for u,dd in((-.9,-.15),(-1.03,-.05),(-1.04,.3),(-1.02,.8),(-.93,1),(-.4,1),(.4,1),(.93,1),(1.02,.8),(1.04,.3),(1.03,-.05),(.9,-.15)): r.append(sl(m_[i_]+u*w,y,d*dd if dd>0 else dd))
+    P.append(r); U.append([(y/12,.06*c) for c in range(12)]); K.append([.5,.7,.95,.9,.8,.55,.55,.8,.9,.95,.7,.5])
+GROUND=min(q[2] for r,y in zip(P,ys) for q in r if 1.5<y<5)-.02
+for r in P:
+    for q in r: q[2]=max(q[2],GROUND)
+P=[[sum(P[0])/12]*12]+P+[[sum(P[-1])/12]*12]; U=[U[0]]+U+[U[-1]]; K=[K[0]]+K+[K[-1]]; grid('gloss',P,U,K,flip=False)
+hc=sl((lo_[3]+hi_[3])/2,-6.9,.2); hb=sl((lo_[1]+hi_[1])/2,ys[0]+.25,.3); hf=sl((lo_[9]+hi_[9])/2,-4.6,.3); wd_=(hi_[6]-lo_[6])/2*.80; R=[];U=[]; HT=hc[2]
+for t in(0,.06,.14,.24,.38,.55,.72,.86,.95,1.0):
+    z=(HT+.55)*(1-t)+GROUND*t; f=(1-smo(0,.42,t))**1.5; rx=.50+(wd_-.5)*f; yb=hb[1]+.42+.95*smo(0,.75,t); yf=yb+.95+(hf[1]-hb[1]-1.75)*f; cy,ry=(yb+yf)/2,(yf-yb)/2
+    R.append([A((hc[0]+rx*math.cos(q),cy+ry*math.sin(q),z+(.9*(hb[2]-hf[2])*.5*(-math.sin(q))*(1-t)**6 if t<.3 else 0))) for q in np.linspace(0,2*math.pi,21)]); U.append([(q/20,t*.7) for q in range(21)])
+R.append([A(R[-1][:-1]).mean(0)]*21); U.append(U[-1]); grid('gloss',R,U,[[.9]*21]*10+[[.5]*21],flip=True)
+META_H=-GROUND; TAG[0]=''
 for (g,m),V in list(P_.items()):   # the other foot
     if g=='boots':
-        for v,f,uv,c in list(V[Q0.get((g,m),0):]): TG[(g,m)].append(''); V.append((v*[-1,1,1],[q[::-1] for q in f],[q[::-1] for q in uv],c))
+        for v,f,uv,c in list(V[Q0.get((g,m),0):]): TG[(g,m)].append(TG[(g,m)][V.index(next(z_ for z_ in V if z_[0] is v))] if 0 else ('foot' if v[:,2].max()<11.6 else '')); V.append((v*[-1,1,1],[q[::-1] for q in f],[q[::-1] for q in uv],c))
+for (g,m),V in list(P_.items()):   # black boots
+    if g=='boots' and m in('blk','sblk'): V[:]=[(v,f,uv,c*(.34 if m=='blk' else .30)) for v,f,uv,c in V]
+    if g=='boots' and m=='tool': V[:]=[(v,f,uv,c*.45) for v,f,uv,c in V]
 for k,V in P_.items(): assert all(np.isfinite(v[0]).all() for v in V),k
-pickle.dump(P_,open(__import__('os').environ.get('OUT','outfit.pkl'),'wb')); pickle.dump((TG,META,{z:[E(z,a) for a in an] for z in range(40,76)}),open('tags.pkl','wb')); n=0; G_={}
+pickle.dump(P_,open(__import__('os').environ.get('OUT','outfit.pkl'),'wb')); pickle.dump((TG,META,META_H,{z:[E(z,a) for a in an] for z in range(40,76)}),open('tags.pkl','wb')); n=0; G_={}
 for (g,m),V in P_.items(): t=sum(len(f)-2 for v in V for f in v[1]); G_[g]=G_.get(g,0)+t; n+=t
 print(n,'triangles',G_)

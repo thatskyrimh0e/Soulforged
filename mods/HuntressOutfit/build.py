@@ -3,7 +3,7 @@ import numpy as np,math,pickle,struct,os,shutil
 from scipy.spatial import cKDTree
 p=struct.pack; f4=lambda *a:p('<%df'%len(a),*a); D=math.radians; A=np.array
 Z=pickle.load(open('nyx.pkl','rb')); HP=pickle.load(open('hips.pkl','rb')); HN='NPC Pelvis [Pelv];NPC Spine [Spn0];NPC R Thigh [RThg];NPC L Thigh [LThg];NPC R Butt;NPC R Pussy02;NPC R RearThigh;NPC R FrontThigh;NPC Spine1 [Spn1]'.split(';')
-N1,N0=[np.load('nodes%d.npz'%i) for i in(1,0)]; PC=pickle.load(open('outfit.pkl','rb')); TG,META,ENV=pickle.load(open('tags.pkl','rb')); OUT='pkg/'; MD=OUT+'meshes/huntersoutfit/'; XD=OUT+'SKSE/Plugins/hdtSkinnedMeshConfigs/HuntersOutfit/'
+N1,N0=[np.load('nodes%d.npz'%i) for i in(1,0)]; PC=pickle.load(open('outfit.pkl','rb')); TG,META,HEEL,ENV=pickle.load(open('tags.pkl','rb')); OUT='pkg/'; MD=OUT+'meshes/huntersoutfit/'; XD=OUT+'SKSE/Plugins/hdtSkinnedMeshConfigs/HuntersOutfit/'
 PEL,SP2,HEAD='NPC Pelvis [Pelv]','NPC Spine2 [Spn2]','NPC Head [Head]'
 swap=lambda n:n.replace('NPC R ','NPC @ ').replace('NPC L ','NPC R ').replace('NPC @ ','NPC L ').replace('[R','[@').replace('[L','[R').replace('[@','[L') if n.startswith(('NPC R ','NPC L ')) else ('L'+n[1:] if n[:2]=='R ' else 'R'+n[1:] if n[:2]=='L ' else n)
 def clean(n,calm): 
@@ -92,12 +92,16 @@ GW={'top':'torso','choker':'neck','corset':'torso','belt':'torso','skirt':'torso
 def bones(g,m,tag,V):   # one set of bones per point
     side=0
     if g in('pouches','garter','boots'): side=1 if V[:,0].mean()>0 else -1
-    k=GW[g]; T_='NPC R Thigh [RThg]' if side>0 else 'NPC L Thigh [LThg]'
+    k=GW[g]; FT_='NPC R Foot [Rft ]' if side>0 else 'NPC L Foot [Lft ]'; T_='NPC R Thigh [RThg]' if side>0 else 'NPC L Thigh [LThg]'
     if k=='neck':
         if tag=='pend': n='HO Choker'; z0=CUST[n+'_0'][1][2]; return [({SP2:.75,HEAD:.25} if v[2]>z0-.2 else {n+'_1':1.}) for v in V],near('torso',np.minimum(V,[99,99,112.5]))[1]*0
         w=np.clip((V[:,2]-110.8)/8.0,0,1); return [{HEAD:x,SP2:1-x} for x in w],np.zeros_like(V)
     if g=='garter' and V[:,2].mean()>58:   # the hanging strap stretches from hip to thigh
         W,S=near('torso',V); u=np.clip((V[:,2]-54)/17,0,1); return [{PEL:float(x),T_:float(1-x)} for x in u],S
+    if g=='boots' and V[:,2].min()<13:   # from the ankle down everything follows the foot, stiff like a real stiletto
+        u=np.clip((12.4-V[:,2])/6.2,0,1); u=u*u*(3-2*u); W,S=near('leg',np.c_[V[:,0],np.where(V[:,2]<11.5,np.clip(V[:,1],-8,-3.5),V[:,1]),np.maximum(V[:,2],11.5)],5,side); out=[]
+        for q,x in zip(W,u): w={clean(b,False):v*(1-x) for b,v in q.items()}; w[FT_]=w.get(FT_,0)+float(x); out.append(w)
+        return out,S*(1-u)[:,None]
     one=(np.ptp(V,axis=0).max()<4.3 and (m in RIGID or len(V)<90)) or m in('coin',) or tag=='rigid'; c=V.mean(0)[None]
     Q=c if one else V; 
     if k=='torso' and g=='corset' : pass
@@ -113,9 +117,9 @@ def bones(g,m,tag,V):   # one set of bones per point
     if tag in META: n={'fang':'HO Fang'}.get(tag,'HO Feather'+tag[1:]); z0=CUST[n+'_0'][1][2]; S=np.repeat(near('torso',CUST[n+'_0'][1][None])[1],len(V),0); out=[(o if v[2]>z0-.05 and one is False else {n+'_1':1.}) for v,o in zip(V,out)]; L_=np.clip((z0-V[:,2])/2.0,0,1); out=[{PEL:float(1-l),n+'_1':float(l)} for l in L_]
     return out,S
 # ------------------------------------------------ file writer
-GLOSS={'brass':(70,1.5),'silver':(90,1.8),'coin':(60,1.3),'bone':(60,.7),'cord':(20,.25),'thread':(15,.1),'dark':(10,.05),'fdark':(45,.5),'fbar':(30,.3),**{k:(12,.10) for k in('rag1','rag2','rag3','rag4')}}; CUBE={'brass':('bronze_e',.85),'silver':('shinybright_e',.8),'coin':('shinydull_e',.75)}; TX='textures\\huntersoutfit\\'
+GLOSS={'brass':(70,1.5),'silver':(90,1.8),'coin':(60,1.3),'bone':(60,.7),'cord':(20,.25),'lace':(25,.3),'gloss':(90,1.1),'thread':(15,.1),'dark':(10,.05),'fdark':(45,.5),'fbar':(30,.3),**{k:(12,.10) for k in('rag1','rag2','rag3','rag4')}}; CUBE={'brass':('bronze_e',.85),'silver':('shinybright_e',.8),'coin':('shinydull_e',.75)}; TX='textures\\huntersoutfit\\'
 half=lambda a:np.asarray(a,'<f2')
-def nif(path,shapes,slot,xml=None):   # shapes: (name, material or None, V, UV, N, Tan, Bit, C, T, weights)
+def nif(path,shapes,slot,xml=None,heel=0):   # shapes: (name, material or None, V, UV, N, Tan, Bit, C, T, weights)
     S=[];B=[]
     def st(s):
         if s is None: return -1
@@ -123,7 +127,7 @@ def nif(path,shapes,slot,xml=None):   # shapes: (name, material or None, V, UV, 
         return S.index(s)
     def add(t,d=b''): B.append([t,d]); return len(B)-1
     def av(nm,ex,t,r,fl=14): return p('<iI',st(nm),len(ex))+b''.join(p('<i',e) for e in ex)+p('<iI',-1,fl)+f4(*t,*r.ravel(),1)+p('<i',-1)
-    root=add('NiNode'); ex=[add('NiStringExtraData',p('<ii',st('HDT Skinned Mesh Physics Object'),st(xml)))] if xml else []; used=[]
+    root=add('NiNode'); ex=[add('NiStringExtraData',p('<ii',st('HDT Skinned Mesh Physics Object'),st(xml)))] if xml else []; used=[]; hh=[add('NiFloatExtraData',p('<if',st('HH_OFFSET'),heel))] if heel else []
     for s in shapes:
         for w in s[9]:
             for b in w:
@@ -159,7 +163,7 @@ def nif(path,shapes,slot,xml=None):   # shapes: (name, material or None, V, UV, 
         if full:
             cut=m[:3]=='rag' or m in('fdark','fbar'); g,ss=GLOSS.get(m,(38,.55)); cu=CUBE.get(m); tx=[TX+m+'.dds',TX+m+'_n.dds','','','textures\\cubemaps\\'+cu[0]+'.dds' if cu else '',TX+m+'_m.dds' if cu else '','','','']; ts=add('BSShaderTextureSet',p('<I',9)+b''.join(p('<I',len(x))+x.encode() for x in tx))
             sh=add('BSLightingShaderProperty',p('<I',1 if cu else 0)+p('<iIi',-1,0,-1)+p('<II',0x82400303|(0x80 if cu else 0),0x8021|(0x10 if cut else 0))+f4(0,0,1,1)+p('<i',ts)+f4(0,0,0,1)+p('<I',3)+f4(1,0,g,1,1,1,ss,.3,2)+(f4(cu[1]) if cu else b'')); al=add('NiAlphaProperty',p('<iIiHB',-1,0,-1,4844,100)) if cut else -1
-        kids.append(add('BSTriShape',av(nm,[],(0,0,0),np.eye(3))+f4(*c,rad)+p('<iii',sk,sh,al)+p('<Q',desc)+p('<HHI',0,0,0)+p('<I',0))); info.append((nm,n,len(T),len(bn)))
+        kids.append(add('BSTriShape',av(nm,hh,(0,0,0),np.eye(3))+f4(*c,rad)+p('<iii',sk,sh,al)+p('<Q',desc)+p('<HHI',0,0,0)+p('<I',0))); info.append((nm,n,len(T),len(bn))); hh=[]   # height sits on the boot's first shape, like other heels
     B[root][1]=av('Scene Root',ex,(0,0,0),np.eye(3))+p('<I',len(kids))+b''.join(p('<i',k) for k in kids)+p('<I',0)
     ty=list(dict.fromkeys(b[0] for b in B)); ss=lambda s:bytes([len(s)+1])+s.encode()+b'\0'
     o=b'Gamebryo File Format, Version 20.2.0.7\n'+p('<IBIII',0x14020007,1,12,len(B),100)+ss('')*3+p('<H',len(ty))+b''.join(p('<I',len(t))+t.encode() for t in ty)+b''.join(p('<H',ty.index(b[0])) for b in B)+b''.join(p('<I',len(b[1])) for b in B)+p('<II',len(S),max(map(len,S)))+b''.join(p('<I',len(s))+s.encode() for s in S)+p('<I',0)+b''.join(b[1] for b in B)+p('<Ii',1,0)
@@ -230,7 +234,7 @@ if __name__=='__main__':
         for k in(0,1):   # q[0] is the full-weight shape, q[1] the light one
             sh=shapes(R,1-k)
             if n=='skirt': sh+=[hidden('HO_BodyFeel',px,k),hidden('HO_ClothFeel',fe,k)]
-            i,l=nif(MD+n+'_%d.nif'%k,sh,slot,X+n+'.xml' if n in('skirt','choker') else None); rep[n]=(i,l)
+            i,l=nif(MD+n+'_%d.nif'%k,sh,slot,X+n+'.xml' if n in('skirt','choker') else None,HEEL if n=='boots' else 0); rep[n]=(i,l)
         V=np.vstack([s[2] for s in sh]); BX[n]=[math.floor(x) for x in V.min(0)]+[math.ceil(x) for x in V.max(0)]; print(n,slot,'points',sum(x[1] for x in i),'triangles',sum(x[2] for x in i),'most bones',max(x[3] for x in i),l//1024,'KB')
     kin=[]; [kin.append(b) for w in px[2] for b in w if b not in kin]; ch=[(['HO Skirt%02d_%d'%(c,k) for k in range(4)],(.1,.80,.80,.95),((.30,1.25,.15),(.25,.75,.15),(.25,.65,.15))) for c in range(NC)]+[(['HO Feather%d_%d'%(i,k) for k in(0,1)],(.08,.70,.75,.9),((.22,.28,.15),)) for i in range(6)]+[(['HO Fang_0','HO Fang_1'],(.15,.55,.6,1),((.40,.40,.30),))]
     ties=[('HO Skirt%02d_%d'%(c,k),'HO Skirt%02d_%d'%((c+1)%NC,k),(1.2+.9*k,1.2+.9*k,1.5+k)) for k in(1,2,3) for c in range(NC)]

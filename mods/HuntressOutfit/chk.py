@@ -50,4 +50,7 @@ if __name__=='__main__':
             while k<s: l=U('<H',b,k+4)[0]; md+=[b[k+6:k+6+l-1].decode()] if b[k:k+4] in(b'MOD2',b'MOD3') and b[k+6:k+6+5]==b'hunte' else []; k+=6+l
             ok(k==s,'record'); j+=24+s
         ok(j==e,'group'); i=e
-    ok(U('<I',d,24+6+4)[0]==n,'count'); ok(len(ids)==n-3,'ids'); [ok(os.path.exists('pkg/meshes/'+m.replace('\\','/')),'missing '+m) for m in md]; print('ALL GOOD' if not bad else bad)
+    ok(U('<I',d,24+6+4)[0]==n,'count'); ok(len(ids)==n-3,'ids'); [ok(os.path.exists('pkg/meshes/'+m.replace('\\','/')),'missing '+m) for m in md]; 
+    for w in(0,1):
+        B,S=read('pkg/meshes/huntersoutfit/boots_%d.nif'%w); h=[(t,i,struct.unpack_from('<f',B[i][1],4)[0]) for t,b in B if t in('NiNode','BSTriShape') for i in av(b,S)[1] if B[i][0]=='NiFloatExtraData']; low=min(x['Q']['p'][:,2].min() for x in load('pkg/meshes/huntersoutfit/boots_%d.nif'%w)[0]); ok(len(h)==1 and h[0][0]=='BSTriShape' and abs(h[0][2]+low)<.12,'heel height %s lowest %.2f'%(h,low)); print('heel lifts',h[0][2],'lowest point',round(float(low),2))
+    print('ALL GOOD' if not bad else bad)
