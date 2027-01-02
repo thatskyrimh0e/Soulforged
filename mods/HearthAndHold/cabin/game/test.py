@@ -1,5 +1,6 @@
 # 1 walk a pretend player through every room  2 read the files back independently
-import sys,os,glob,struct,math,numpy as np; from scipy.spatial import ConvexHull; from solid import C
+import sys,os,glob,struct,math,numpy as np; from scipy.spatial import ConvexHull; from solid import C; from place import PLACE,FSOLID,turn
+C={**C,**{'%s %d'%(g,i):[(m,turn(P,q,a)) for m,P in FSOLID[g]] for i,(g,q,a) in enumerate(PLACE) if g in FSOLID}}
 EQ=[(g,m,ConvexHull(np.array(P)).equations) for g,L in C.items() for m,P in L]
 def inside(q): return [g for g,m,E in EQ if (E[:,:3]@q+E[:,3]<1e-6).all()]
 def down(x,y,z):   # floor under a point
@@ -30,9 +31,9 @@ def walk(name,P):
         if err: break
         x,y=tx,ty
     print('OK ' if not err else 'BAD',name,err or 'ends at height %.2f'%z); return not err
-ok=[walk('snow to front door',[(0,-15,0),(0,-12),(0,-7),(0,-4)]),walk('great room, kitchen',[(0,-4,1),(2,0),(2.4,2),(2.4,6),(-4.5,5)]),walk('kitchen to follower room',[(-4.5,5,1),(-4.52,6.3),(-4.52,8.2),(-5,10)]),walk('follower room to bath',[(-5,10,1),(-8.5,8.18),(-11,8.18),(-10.5,8.4)]),walk('into the pool and back out by the steps',[(-12.2,8.3,1),(-12.2,10.5),(-12.2,11.3),(-12.2,10.5),(-12.2,8.3)]),walk('snow to stable yard and open stall',[(6,-13,0),(13.7,-12),(13.7,-8),(15.1,-5),(15.2,-3.2),(14.8,0)]),walk('up the stairs, across the loft',[(4.38,-3.2,1),(4.38,2.6),(3.9,3.2),(0,3.5),(-3,4)])]
-for n,a,b in(('left wall',(-3,5),(-7,5)),('right wall',(3,-5),(7,-5)),('front glass',(3,-5),(3,-9)),('back wall',(0,5),(0,9)),('loft rail',(0,3),(0,-1)),('wing end',(-13.3,8),(-16,8)),('stable side',(11,0),(8,0)),('fence',(17,-7),(17,-12)),('fireplace',(-2,-2),(-5.2,-2))):
-    z=3.2 if n=='loft rail' else .05 if n not in('stable side','fence') else -.5; hit=any(inside(np.array((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z+.8))) for t in np.linspace(0,1,300)); print('OK ' if hit else 'BAD','stops you:',n); ok.append(hit)
+ok=[walk('snow to front door',[(0,-15,0),(0,-12),(0,-7),(0,-4)]),walk('great room, kitchen',[(0,-5,1),(1.15,-4.6),(1.15,-1.2),(2,0),(2.4,2),(2.4,6),(-4.5,5)]),walk('between couch, table and fire',[(0,-5,1),(1.15,-4.6),(1.15,-1.6),(-.5,-1.2),(-2.6,-1.6),(-2.6,-4.6),(0,-5)]),walk('kitchen to follower room',[(-4.5,5,1),(-4.52,6.3),(-4.52,8.2),(-5,10.2),(-8.8,10.2)]),walk('follower room to bath',[(-5,10,1),(-8.5,8.18),(-11,8.18),(-10.5,8.4)]),walk('into the pool and back out by the steps',[(-12.2,8.3,1),(-12.2,10.5),(-12.2,11.3),(-12.2,10.5),(-12.2,8.3)]),walk('snow to stable yard and open stall',[(6,-13,0),(13.7,-12),(13.7,-8),(15.1,-5),(15.2,-3.2),(14.8,0)]),walk('up the stairs, across the loft',[(4.38,-3.2,1),(4.38,2.6),(3.9,3.2),(0,3.5),(-3,4)])]
+for n,a,b in(('left wall',(-3,5),(-7,5)),('right wall',(3,-5),(7,-5)),('front glass',(3,-5),(3,-9)),('back wall',(0,5),(0,9)),('loft rail',(0,3),(0,-1)),('wing end',(-13.3,8),(-16,8)),('stable side',(11,0),(8,0)),('fence',(17,-7),(17,-12)),('couch',(1.2,-3),(2.6,-3)),('table',(1.1,-3),(-.5,-3)),('bunk bed',(-8.6,10.5),(-8.6,12)),('fireplace',(-2,-2),(-5.2,-2))):
+    z=3.2 if n=='loft rail' else .05 if n not in('stable side','fence') else -.5; hit=any(inside(np.array((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z+(.35 if n in('couch','table','bunk bed') else .8)))) for t in np.linspace(0,1,300)); print('OK ' if hit else 'BAD','stops you:',n); ok.append(hit)
 # plugin: walk every group and record
 d=open('out/HearthHoldCabin.esp','rb').read(); seen={}; ids=set(); uses=[]
 def go(o,e):

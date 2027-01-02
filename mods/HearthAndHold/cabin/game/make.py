@@ -1,7 +1,7 @@
 # meshes + plugin
 import pickle,os,struct,math,numpy as np,sys
-from nif import write,U; from solid import C
-M=pickle.load(open('meshes.pkl','rb')); D='out/meshes/hearthhold/cabin/'; os.makedirs(D,exist_ok=True); os.makedirs('chk',exist_ok=True); BN={}
+from nif import write,U; from solid import C; from place import PLACE,FSOLID
+M=pickle.load(open('meshes.pkl','rb')); FU=pickle.load(open('furn.pkl','rb')); M={**M,**FU}; C={**C,**FSOLID}; D='out/meshes/hearthhold/cabin/'; os.makedirs(D,exist_ok=True); os.makedirs('chk',exist_ok=True); BN={}
 assert not set(C)-set(M),set(C)-set(M)
 for g,L in M.items():
     n=write(D+g+'.nif','HH_'+g,L,C.get(g)); C.get(g) and write('chk/'+g+'.nif','HH_'+g,L,C[g],False); A=np.concatenate([x[1][:,:3] for x in L])*U; BN[g]=[math.floor(v) for v in A.min(0)]+[math.ceil(v) for v in A.max(0)]; print(g,n//1024,'KB',len(C.get(g,[])),'solids')
@@ -21,7 +21,8 @@ lig=lambda f,n,rad,col,fade:rec(b'LIGH',f,sub(b'EDID',z(n))+sub(b'OBND',bytes(12
 top+=grp(b'LIGH',0,lig(warm,'HHCabinWarm',640,(255,176,104,0),1.35)+lig(cool,'HHCabinSoft',520,(255,196,140,0),1.0))
 R=2; cells={}
 def ref(base,x,y,zz,rz=0,extra=b''): cells.setdefault((math.floor(x/4096),math.floor(y/4096)),[]).append(rec(b'REFR',fid(),sub(b'NAME',p('<I',base))+extra+sub(b'DATA',p('<6f',x,y,zz,0,0,rz))))
-for g in M: ref(st[g],OX,OY,0)
+for g in M: g in FU or ref(st[g],OX,OY,0)
+for g,q,a in PLACE: ref(st[g],OX+q[0]*U,OY+q[1]*U,q[2]*U,-a)
 for b_,x,y,h in((warm,-3.6,-2.05,1.5),(warm,0,-2.5,4.6),(warm,-1,4.9,2.3),(cool,0,4.3,5.6),(warm,-8.2,10.1,2.0),(cool,-4.2,10.3,2.2),(warm,-12.2,10.3,2.3),(cool,0,-9,2.6)): ref(b_,OX+x*U,OY+y*U,h*U)
 ref(0x32,OX,OY-14.5*U,-GZ+4)   # where "coc" drops you: on the snow facing the door
 def height(x,y):   # flat by the house, rolling snow further off

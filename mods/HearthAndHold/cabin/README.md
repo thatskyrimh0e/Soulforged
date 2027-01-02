@@ -3,7 +3,7 @@
 `cabin4f.py` is the full model (Blender Python). The scripts in `game/` turn it into Skyrim files. Run them from `game/`, in this order:
 
 1. `tex.py`: makes the textures
-2. `build.py`: makes the meshes, with shading baked in
+2. `ftex.py`, `build.py` and `furn.py`: fabrics and fur, then the house and furniture meshes with shading baked in (`place.py` says where the furniture goes)
 3. `make.py`: writes the meshes, collision and the test plugin to `out/`
 4. `test.py`: walks a pretend player through every room and reads the files back
 5. `chk.py`: reads the collision with PyFFI, expected in `../pf`
